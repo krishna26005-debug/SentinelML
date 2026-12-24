@@ -1,6 +1,7 @@
 # SentinelML — project status
 
-Last updated: 2026-12-21 (session 5). Nothing has been committed: `.git` exists but has no commits, and the owner has not asked for one.
+Last updated: 2026-12-24 (session 9). Initial commit `4fc142a` on `main` (made at the owner's request); nothing pushed,
+no remote configured.
 
 ## Phase checklist
 - [x] 0 Foundation
@@ -98,7 +99,7 @@ Latency, medians on this laptop:
 - Periodic retraining (every 2,000 events, last 3,000 labelled rows) never beat leaving the model alone on the forward rows in this simulator.
 - SentinelML raises one alert per condition. Its alert-level duplicates are high (unit_scale 8.4 per run); at incident level they are 0.
 - Benchmarks page: on wide tables the diagnosis, ΔAP and recovery columns are off-screen at 1440 px (the table scrolls). Consider a narrower default column set.
-- `code_revision` is empty in manifests until a first commit exists.
+- Benchmark suites run before the first commit have an empty `code_revision`; new runs record the commit.
 - The SDK is tested on 3.11 here; CI has a Python 3.9 job (not run yet).
 - Stored evaluation 1 keeps the old reason wording. The demo probe is an `src_a` record, so it scores the same under p1 and p2.
 - Worker takeover mid-replay is tested in-process (`test_worker_takeover.py`) and with a real hard-killed worker process (`test_worker_process_kill.py`). The Compose containers have not been killed this way.
@@ -303,7 +304,8 @@ and commit/push/publish need explicit authorisation.
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
-   - pushing the repo, which is needed for a CI run (the workflow has never run);
+   - pushing the repo (committed locally as `4fc142a`; needs a remote URL), which is needed for a CI run (the workflow
+     has never run);
    - publishing release assets or packages;
    - whether to remove the `sentinelml-rc` stack and the scratchpad `clean/` copy.
 

@@ -1,6 +1,7 @@
 # SentinelML handoff (2026-12-23)
 
-Everything below was run on one Windows 11 laptop. Nothing has been committed, pushed, published or deployed. The CI
+Everything below was run on one Windows 11 laptop. The code is committed locally (initial commit `4fc142a` on `main`, 2026-12-24); nothing has been pushed, published
+or deployed, and no remote is configured. The CI
 workflow has never run on GitHub; its jobs were run locally from a clean copy (see Known gaps). These are local results; they do not show production readiness.
 
 ## What works
@@ -116,7 +117,8 @@ Recompute passed on both.
   3.12 (`results/bench-20261223T145306Z-standard-linux-py312`, recompute OK): all 135 runs are identical to the
   Windows suite in every field except timings.
 - The local LLM summary has never run against a real model server.
-- `code_revision` is empty in benchmark manifests until a first commit exists.
+- Every benchmark suite in `results/` predates the first commit, so its manifest has an empty `code_revision`. New
+  runs record the commit (checked: `scripts/bench.py`'s `_git()` returns `4fc142a…`, not dirty).
 
 ## Release readiness
 - **Ready locally:** builds, tests, Compose, backup/restore, a clean-checkout README run, LICENSE (Apache-2.0),
