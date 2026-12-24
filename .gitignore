@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+
+# Node
+node_modules/
+apps/web/.next/
+apps/web/out/
+apps/web/test-results/
+apps/web/playwright-report/
+*.tsbuildinfo
+
+# Generated data, artifacts, results, logs (never commit)
+data/
+results/
+logs/
+evidence/recordings/*.webm
+*.joblib
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# web test output
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/screenshots/
+
+# backups (database dumps can hold user data)
+backups/

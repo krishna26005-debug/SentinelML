@@ -1,0 +1,64 @@
+[project]
+name = "sentinelml-workspace"
+version = "0.1.0"
+description = "SentinelML monorepo (workspace root, not published)"
+requires-python = ">=3.11,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/core", "packages/sdk", "services/api", "services/worker"]
+
+[tool.uv.sources]
+sentinel-core = { workspace = true }
+sentinelml-sdk = { workspace = true }
+sentinel-api = { workspace = true }
+sentinel-worker = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "sentinel-core",
+  "sentinelml-sdk",
+  "sentinel-api",
+  "sentinel-worker",
+  "pytest>=8.3",
+  "pytest-timeout>=2.3",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pandas-stubs",
+  "types-requests",
+  "build>=1.2",
+  "httpx2",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["apps", "data", ".venv", "services/api/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003", "B008", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+# examples run on the SDK's minimum Python (3.9): keep timezone.utc
+"examples/*" = ["UP017"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages/core/tests", "packages/sdk/tests", "services/api/tests", "services/worker/tests"]
+addopts = "-q --import-mode=importlib"
+timeout = 600
+markers = [
+  "db: requires a real PostgreSQL (SENTINEL_TEST_DATABASE_URL)",
+  "e2e: requires running services",
+  "slow: takes minutes (full replay); deselect with -m \"not slow\"",
+]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = false
+check_untyped_defs = true
+packages = ["sentinel_core", "sentinelml_sdk", "sentinel_api", "sentinel_worker"]

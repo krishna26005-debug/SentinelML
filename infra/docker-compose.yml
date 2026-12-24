@@ -1,0 +1,84 @@
+# SentinelML local stack. Every published port binds to 127.0.0.1 (loopback only).
+# Start:   docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+# Stop:    docker compose -f infra/docker-compose.yml stop        (non-destructive)
+name: sentinelml
+
+x-app-env: &app-env
+  SENTINEL_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sentinel}:${POSTGRES_PASSWORD:-sentinel-local-only}@db:5432/${POSTGRES_DB:-sentinel}
+  SENTINEL_MODE: ${SENTINEL_MODE:-local}
+  SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:-change-me-local-only}
+  SENTINEL_ARTIFACT_DIR: /data/artifacts
+  SENTINEL_RESULTS_DIR: /app/results
+  SENTINEL_ALLOWED_ORIGINS: ${SENTINEL_ALLOWED_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
+  SENTINEL_BOOTSTRAP_ADMIN_EMAIL: ${SENTINEL_BOOTSTRAP_ADMIN_EMAIL:-}
+  SENTINEL_BOOTSTRAP_ADMIN_PASSWORD: ${SENTINEL_BOOTSTRAP_ADMIN_PASSWORD:-}
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sentinel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel-local-only}
+      POSTGRES_DB: ${POSTGRES_DB:-sentinel}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${SENTINEL_DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["alembic", "-c", "services/api/alembic.ini", "upgrade", "head"]
+    environment: *app-env
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["uvicorn", "sentinel_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+      - ../results:/app/results:ro   # benchmark suites written by scripts/bench.py on the host
+    ports:
+      - "127.0.0.1:${SENTINEL_API_PORT:-8000}:8000"
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready').status==200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  worker:
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["sentinel-worker"]
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+      args: { SENTINEL_API_INTERNAL_URL: "http://api:8000" }
+    ports:
+      - "127.0.0.1:${SENTINEL_WEB_PORT:-3000}:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  artifacts:

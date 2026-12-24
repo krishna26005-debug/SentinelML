@@ -1,0 +1,15 @@
+SentinelML
+Copyright 2026 The SentinelML authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+It depends on third-party open-source packages (Python: see uv.lock; web: see
+apps/web/pnpm-lock.yaml), each under its own licence. No third-party dataset is
+bundled; the demo data is generated at run time by sentinel_core.sim.
+
+Optional real-data example (not bundled, downloaded only on request by
+scripts/fetch_uci_electricity.py):
+  Trindade, A. (2015). ElectricityLoadDiagrams20112014 [Dataset]. UCI Machine
+  Learning Repository. https://doi.org/10.24432/C58C86
+  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+  sentinel_core.datasets.uci_electricity derives hourly features and a
+  "peak hour" target from it; that derivation is a change to the original data.

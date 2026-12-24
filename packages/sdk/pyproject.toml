@@ -1,0 +1,20 @@
+[project]
+name = "sentinelml-sdk"
+version = "0.1.0"
+description = "Typed, dependency-free Python client for logging predictions and outcomes to a SentinelML server"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+dependencies = []
+classifiers = ["Typing :: Typed", "Programming Language :: Python :: 3"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sentinelml_sdk"]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+target-version = "py39"

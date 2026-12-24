@@ -1,0 +1,23 @@
+[project]
+name = "sentinel-core"
+version = "0.1.0"
+description = "SentinelML statistical core: simulation, metrics, drift, detection, investigation, recovery evaluation"
+requires-python = ">=3.11,<3.13"
+license = "Apache-2.0"
+dependencies = [
+  # <2.5: pandas 2.3.x warns inside Timedelta() on NumPy 2.5 ("generic" unit, to become an error).
+  "numpy>=2.1,<2.5",
+  "pandas>=2.2,<3",
+  "scipy>=1.14,<2",
+  "scikit-learn>=1.6,<2",
+  "river>=0.22",
+  "joblib>=1.4",
+  "pydantic>=2.9,<3",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sentinel_core"]

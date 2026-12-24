@@ -1,0 +1,323 @@
+# SentinelML — project status
+
+Last updated: 2026-12-21 (session 5). Nothing has been committed: `.git` exists but has no commits, and the owner has not asked for one.
+
+## Phase checklist
+- [x] 0 Foundation
+- [x] 1 First replay
+- [x] 2 Scientific core
+- [x] 3 Recovery
+- [x] 5 Product UI: all routes, two design passes, screenshots at four sizes
+- [x] 4 Integrations
+  - Done:
+    - the SDK and `examples/sdk_quickstart.py`;
+    - the optional local LLM summary (`SENTINEL_LOCAL_LLM_URL`). It sends only evidence statements, validates the reply against evidence IDs and numbers, and rejects action verbs. Covered by 8 tests with a loopback stub provider; never run against a real Ollama.
+  - UCI Electricity adapter: done, real-data runs recorded (see Session 6).
+- [x] 6 Measurement
+  - `scripts/bench.py` runs the smoke and standard profiles.
+  - Baselines in `sentinel_core.bench.baselines`.
+  - Latency table.
+  - `scripts/recompute_bench.py` recomputes the summary and fails on any mismatch.
+- [~] 7 Release
+  - Done:
+    - Dockerfiles: images built; containers run non-root (uid 10001 and node).
+    - `.dockerignore`, `.env.example`, `scripts/backup.py`, `scripts/dev.py`, `.github/workflows/ci.yml`.
+    - README, LICENSE (canonical Apache-2.0 text, md5 86d3f3a9…), NOTICE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG.
+    - `docs/architecture.md`, `docs/api.md`, `docs/benchmarks.md`.
+  - To do: clean-checkout README rehearsal (including `scripts/dev.py up`, not yet run), release assets, a CI run (needs a pushed repo; owner's call).
+- [x] API integration tests on Postgres: `services/api/tests`, 25 tests (one marked `slow`)
+
+## Verified this session (commands run on this machine)
+- **Python tests.** `SENTINEL_TEST_DATABASE_URL=…/sentinel_test python -m pytest -o addopts="--import-mode=importlib"`: **101 passed** in 150 s (the 93 below plus 8 LLM-summary tests; final run after all fixes).
+  - 59 core, including 4 new baseline tests.
+  - 9 SDK.
+  - 25 API. The API tests cover:
+    - migrations at head and the local workspace bootstrap;
+    - duplicate and conflicting IDs; outcome validation; the error envelope; the demo-workspace guard;
+    - delayed outcomes and as-of overview/incidents;
+    - showcase mode refusing six kinds of mutation with 403;
+    - private-mode 401, cross-workspace reads returning 404, viewer writes returning 403;
+    - API key scoping, revocation, tampering, and hash-only storage;
+    - the origin check and the 413 body limit;
+    - queue: idempotent enqueue, lease takeover after a worker crash, final-attempt failure, retry backoff, 8 concurrent claimers, cancel;
+    - SSE stream plus `Last-Event-ID` resume, and 404 for an unknown run;
+    - end to end: replay → incident → evaluation → forward test → **two concurrent approvals (one 200, one 409)** → stale rollback 409 → rollback → stale approval 409 → audit trail.
+- **Static checks.** `ruff check`, `ruff format --check`, and mypy over 56 source files: all clean.
+- **Web.** `tsc` clean, ESLint 0 problems, **Vitest 14 passed** (new: `src/lib/format.test.ts`, `src/lib/api.test.ts`), `next build` OK.
+- **Playwright** (`SENTINEL_PW_CHANNEL=chrome`): 7/7 passed after the rebuild.
+  - The first run failed axe: the wide benchmark table was not keyboard-scrollable. Fixed, then the rerun passed.
+- **Benchmark suites** (both verified with `scripts/recompute_bench.py`, exit 0). A tampered copy made the script exit 1.
+  - `results/bench-20261221T101329Z-smoke`: 12 rows, 0 failed.
+  - `results/bench-20261221T101501Z-standard`: 135 rows (9 scenarios × 5 seeds × 3 strategies), 0 failed, 14 min with `-j 4`.
+- **Backup.** `scripts/backup.py backup`: 23 tables, 77,936 rows, 5 artifact files.
+  - `restore --target-db sentinel_restore_check`: row counts match. That scratch database was then dropped.
+  - Refuses an existing target database and a wrong `--confirm-overwrite` name.
+- **Compose rehearsal.**
+  - Project `sentinelml-rc` with its own volume, on ports 55433/18000/13000, built from scratch: migrate exited 0, and api, worker and web are healthy.
+  - `scripts/demo_flow.py --api http://127.0.0.1:18000` passed every check: diagnosis → frozen data_correction → forward ΔAP +0.243 [0.191, 0.282] → activation (probe 0.989 → 0.463) → next 50 predictions on p2 → rollback (probe 0.989) → stale approval 409 → audit trail.
+  - Playwright against the Compose web container (`SENTINEL_WEB_URL=http://127.0.0.1:13000`): 7/7.
+  - The stack is stopped, not removed. Remove it with `docker compose -p sentinelml-rc -f infra/docker-compose.yml down -v`.
+- **Not yet run on GitHub:** the CI workflow. Its jobs were run locally from a clean copy in session 8 (below).
+
+## Standard benchmark results (seeds 42–46, from summary.json)
+| scenario | SentinelML detect / false alerts per run / diagnosis | fixed-threshold detect / false alerts per run | SentinelML action, forward ΔAP | periodic retrain ΔAP |
+|---|---|---|---|---|
+| none | – / 0 / – | – / 0.8 | – | skipped (no decision point) |
+| unit_scale | 5/5 / 0 / 5/5 | 5/5 / 0.2 | data_correction ×5, +0.203; CI low > 0 in 5/5; recovery 100% | −0.006 |
+| harmless_shift | 5/5 / 0 / 5/5 | 3/5 / 0.2 | no_change ×5 | −0.006 |
+| concept_change | 5/5 / 0 / 5/5 | 5/5 / 0.2 | no_change ×5 (forward test did not confirm a retrain) | −0.004 |
+| schema_violation | 5/5 / 0 / 5/5 | 5/5 / 0.2 | no_change ×5 | −0.006 |
+| missing_values | 5/5 / 0 / **0/5 (abstains every time)** | 2/5 / 0.2 | no_change ×5 | −0.010 |
+| label_noise | 5/5 / 0 / **0/5** | 3/5 / 0.2 | no_change ×5 | −0.014 |
+| prevalence_change | **0/5** | 3/5 / 0.2 | – | skipped |
+| delayed_outcomes | **0/5** | 4/5 / 0.2 | – | skipped |
+
+Latency, medians on this laptop:
+- checkpoint 620 ms (p95 max 1,359 ms);
+- 2.5 ms of monitoring per replayed event;
+- serving pipeline 13.5 ms per 256-row batch;
+- report 1.0 ms;
+- one full scenario 56 s.
+
+## Fixed this session
+- **Job queue (real bugs, found by the new tests):**
+  - `jobs.fail` read a cached `Job`. A worker whose lease had expired could put a job that another worker now held back in the queue. It now does a fresh `SELECT … FOR UPDATE` and returns "lost".
+  - `jobs.claim` left a read transaction open for the whole job. Postgres `now()` stayed at the claim time, which delayed lease-expiry detection and pinned a snapshot. It now commits after loading the job.
+  - `request_cancel` now takes a locked, fresh read.
+- `run_scenario(keep_frames=True)` and per-checkpoint timings support the benchmarks.
+- `ruff format` now formats Markdown code blocks (`packages/sdk/README.md`).
+- `alembic.ini` now uses `path_separator`.
+- **Pause acknowledgement.** On the Compose stack, `demo_flow` once saw 50 post-activation predictions scored by p1. A replay step was in flight when the pause was requested and committed after the client read the clock. Those rows were genuinely scored before activation, so the data was correct, but clients could not tell when a pause had taken effect. The worker now sets `progress.phase = "paused"` when it observes the pause, and `demo_flow` waits for it. Rerun: all checks pass.
+
+## Known limitations / notes
+- Detection gaps:
+  - **prevalence_change** and **delayed_outcomes**: no alert in any of the 5 runs each.
+  - **missing_values**: always abstains from a diagnosis.
+  - **label_noise**: misdiagnosed every time.
+- If the investigator or policy is tuned for these, evaluate on new seeds (for example 100–109) rather than only 42–46.
+- Periodic retraining (every 2,000 events, last 3,000 labelled rows) never beat leaving the model alone on the forward rows in this simulator.
+- SentinelML raises one alert per condition. Its alert-level duplicates are high (unit_scale 8.4 per run); at incident level they are 0.
+- Benchmarks page: on wide tables the diagnosis, ΔAP and recovery columns are off-screen at 1440 px (the table scrolls). Consider a narrower default column set.
+- `code_revision` is empty in manifests until a first commit exists.
+- The SDK is tested on 3.11 here; CI has a Python 3.9 job (not run yet).
+- Stored evaluation 1 keeps the old reason wording. The demo probe is an `src_a` record, so it scores the same under p1 and p2.
+- Worker takeover mid-replay is tested in-process (`test_worker_takeover.py`) and with a real hard-killed worker process (`test_worker_process_kill.py`). The Compose containers have not been killed this way.
+
+## Session 5 (verified)
+- **Clean-checkout rehearsal** (tree copied without generated folders, README followed literally):
+  - `uv sync` failed with the OneDrive/cloud hardlink error; `UV_LINK_MODE=copy` works. README now documents it.
+  - `pnpm install` OK. `scripts/dev.py up` started migrations, API, worker and web.
+  - `scripts/demo_flow.py` passed every check. Frozen hash `a213aa134cac4178`, identical to the Compose run on a separate database.
+- **Found:** a worker from an earlier session had kept running after its wrapper shell was stopped. It ran pre-fix code, claimed the demo replay and never acknowledged the pause.
+  - Killed by PID.
+  - Its replay was then resumed by the new worker (job attempt 2) with no duplicate or missing predictions.
+  - README notes how to stop orphaned dev processes.
+- **Fixed: replay off-by-one.** The worker's first step used `event_time > start_time`, so event 1 (exactly at start) was never ingested. Every DB replay so far had 11,999 of 12,000 events. The offline benchmark path was not affected.
+- **New test** `services/api/tests/test_worker_takeover.py` (slow): a "doomed" worker claims a replay, commits 4 steps, then stops. A rescue worker takes over after the lease expires, and the run finishes with exactly 12,000 distinct predictions on job attempt 2.
+- `scripts/dev.py` output is line-buffered (the "started" lines were invisible when redirected).
+- **Benchmarks page:** the summary is split into "Detection" and "Diagnosis and repair" tables with short headers. The detection table fits at 1440 px.
+- **Playwright:** the screen and axe sweeps had outgrown the 60 s per-test limit (more pages; newest demo project has decision history). They now have 180 s.
+  - Full suite 7/7 before the label change; 1440 and axe re-verified after it (2/2).
+- **Python:** 102 passed (`SENTINEL_TEST_DATABASE_URL` set). Ruff and mypy clean (`.mypy_cache` had to be cleared once; stale entries gave false attr-defined errors).
+- **UCI Electricity licence** (read from https://archive.ics.uci.edu/dataset/321/electricityloaddiagrams20112014):
+  - CC BY 4.0, citation: Trindade, A. (2015), doi:10.24432/C58C86.
+  - 249 MB zip (678 MB txt): 370 clients × 140,256 quarter-hour kW readings. Time series with no classification target.
+  - The OpenML Elec2 page did not render, so its licence is **unverified**; do not use Elec2 until it is.
+
+## Session 6 (verified)
+- **UCI Electricity adapter complete:**
+  - `scripts/fetch_uci_electricity.py` downloaded and verified the file: zip 261,335,609 B, txt 710,998,915 B (sha256 `d51565f2…124b`), 370 clients; comma decimals confirmed.
+  - `sentinel_core.datasets.uci_electricity` (6 tests), `examples/uci_electricity.py`, `docs/datasets.md` (with results), and attribution in NOTICE.
+- **New API features:**
+  - `POST /monitor {"as_of"}` backfill: append-only, 409 `checkpoint_order`, 422 `as_of_in_future`;
+  - per-project `monitoring: {window_seconds, checkpoint_seconds}` on `POST /v1/projects`, 422 `invalid_monitoring`.
+  - Both have API tests. OpenAPI and TS types regenerated.
+- **Real-data runs** (40 clients, replay Mar–Apr 2013; full table in `docs/datasets.md`):
+  - Common to both: 117,120 records accepted, 0 rejected, 0 dropped. Model AP 0.775 on the reference, 0.711 on the replay.
+  - 10 h window: 1 incident, "Recall fell". Mostly a window artefact: windows that cover night and morning hours have recall 0.45–0.61 and evening windows 0.85–0.98, against a reference pooled over all hours. This motivated the window override.
+  - 24 h window: 1 incident, "Precision fell". Spring has fewer peak hours (0.156 vs 0.192), and precision at the fixed threshold follows positives per day; the lowest days were Sundays and Easter.
+  - The investigator abstained in both runs ("inconclusive", recommend monitor). No repair was evaluated.
+  - There is no ground truth, so this is not an accuracy claim.
+- **Checks:** `scripts/dev.py check` passed 7/7: ruff, format, mypy (58 files), **pytest 110 passed** (251 s), ESLint, tsc, **Vitest 14 passed**.
+- **Playwright re-run** against `dev.py up`: **7/7 passed** (4.3 min): screens at four sizes, light theme, axe, keyboard. Real-data project pages `/projects/8` and `/projects/9` return 200.
+- **Not re-run after this session's changes:** Compose rehearsal and benchmarks. The core statistics were unchanged; the API gained optional fields.
+- **Cleanup:** the dev stack is stopped, with 0 SentinelML python/node processes left. Dev Postgres is still running. The `sentinelml-rc` Compose stack is stopped, not removed.
+
+## Session 7 (verified): monitoring policy monitor-v2
+- New rules `label_shift` (base rate vs reference) and `label_delay` (coverage vs its own lagged baseline).
+  - The investigator checks whether positives still score like reference positives, which separates a base-rate change
+    from a label change.
+  - New actions: `wait_for_labels`, and a threshold review.
+  - Config: `configs/monitoring/monitor-v2.json`; documented in `docs/detection.md`.
+- Recovery latency gate: all candidates are timed in interleaved best-of rounds (`repair/candidates.py`).
+  - Before: unit_scale seed 100 chose no_change under `-j 4` and data_correction when run alone.
+  - Now it chooses data_correction under `-j 4` too.
+- `dev.py check`: 7/7; pytest **114 passed** (271 s); Vitest 14.
+- `results/bench-20261221T185302Z-standard`: 135 runs, recompute OK.
+  - prevalence_change and delayed_outcomes: detected and diagnosed 5/5 (v1: 0/5).
+  - label_noise: abstains 5/5.
+  - null stream: 0 false alerts.
+- `results/bench-20261221T192637Z-standard` (holdout, seeds 100–109): 270 runs, recompute OK.
+  - prevalence_change 9/10 (seed 103: no alarm).
+  - label_noise: 1 false alert (seed 107).
+  - unit_scale: data_correction 8/10, +0.152; seeds 105 and 109 get fix_upstream (unit hypothesis only plausible;
+    pre-existing).
+- Latency median checkpoint 1,165 ms standard and 943 ms holdout (v1: 620 ms). Varies with load; not separated from
+  the cost of the new rules.
+- README, HANDOFF, CHANGELOG and `docs/architecture.md` updated.
+- UCI 24 h rerun under v2 (`results/uci-electricity-20261222T103508Z`, project 12): 117,120 accepted, 0 dropped,
+  1,237 s.
+  - Same single "Precision fell" incident.
+  - New `label_shift:*` (2 March, 0.031 vs 0.191). The positive-score check gave z = −6.5, so `prevalence_shift`
+    was contradicted.
+  - The investigator still abstains. Written up in `docs/datasets.md`.
+- Two bugs found by that rerun, both fixed:
+  - `examples/uci_electricity.py` left outcomes to the SDK's 30 s close timeout, and one run dropped 8,560 records
+    (project 10, discarded). It now drains and aborts unless every record is accepted.
+  - The API's `window_summary` dropped `mean_score_pos`/`sd_score_pos`. Fixed, with the regression test
+    `services/api/tests/test_monitoring_persistence.py`.
+- Playwright against `dev.py up`: **7/7** (10.4 min).
+  - The first attempt failed 7/7 on a Next dev "Build Error": os error 32, a `node_modules` file locked, likely by
+    OneDrive or AV.
+  - After a stack restart, all passed.
+- New `services/api/tests/test_worker_process_kill.py`, run at the owner's request:
+  - starts a real worker process (lease 5 s) and kills its process tree after at least 2,000 events
+    (`taskkill /T /F`; SIGKILL to the process group elsewhere);
+  - checks the interpreter pid is gone and the lease still names the dead worker;
+  - a second worker process then finishes the run: job attempts 2, a new owner, 12,000 distinct events;
+  - passed twice (108 s, 99 s), with no orphan processes.
+- Investigator: missing values were never named, and the run abstained on every one.
+  - Cause: the `missing_data` hypothesis was built only from flagged drift evidence, and the drift tests ignore nulls,
+    so merchant_risk with 14% of values missing tested "stable".
+  - Fix: missingness is now checked on every feature's drift evidence. The segment is taken only from the contract
+    findings. New test: `test_missing_values_are_named_even_when_the_present_values_look_stable`.
+- `results/bench-20261222T163442Z-standard` (135 runs) and `results/bench-20261222T171713Z-standard` (holdout,
+  270 runs): recompute OK on both.
+  - The only change from the previous suites: missing_values diagnosis went to 5/5 and 10/10 (was 0, abstained).
+    Action fix_upstream; recovery no_change.
+  - Checkpoint median: 1,155 ms standard and 538 ms holdout, on the same monitoring code. This confirms the latency
+    numbers mostly reflect machine load.
+- Final `dev.py check`: 7/7; pytest **117 passed** (350 s); Vitest 14.
+
+## Session 8 (2026-12-23, verified): segment localisation
+- Code (done, core tests + ruff + mypy pass; web tsc/eslint pass):
+  - `drift/integrity.py`: generic `rate_by_segment` (Wilson z = 3.29 lower bound > segment's own reference rate +
+    0.05); used by missingness and now unseen_category findings (`by_segment`, `affected_segments`; no `segment`
+    key, so alert keys are unchanged).
+  - `investigate/investigator.py`: missing_data, schema_change and concept_drift hypotheses name a segment only when
+    exactly one is implicated (concept_drift: segments of per-segment performance alerts; overall adds none).
+  - `evaluation/scoring.py` `segment_match`; `scripts/bench.py` + `recompute_bench.py` add `feature_match_rate`
+    and `segment_match_rate` (old suites still recompute OK); benchmarks page shows "right feature"/"right segment".
+  - Tests added: test_drift (missingness by segment, unseen category by segment, segment_match scoring);
+    test_monitoring (missing-values segment, concept drift segment).
+  - Docs done: `docs/detection.md` ("Which segment a hypothesis names"), `docs/benchmarks.md`, CHANGELOG.
+- Benchmarks:
+  - `bench-20261222T191815Z-standard` / `bench-20261222T195831Z-standard` (missing-values segment only): recompute
+    OK; every old metric identical; segment match 1.0 except concept_change and schema_violation 0.0 (hypotheses named
+    no segment) -> fixed above.
+  - `bench-20261222T204419Z-standard` (standard, after the fix): recompute OK, old metrics identical, segment match
+    1.0 for every diagnosed scenario (label_noise abstains -> none).
+  - `bench-20261222T211604Z-standard` (holdout seeds 100–109, after the fix): 270 rows, 0 failed, recompute OK;
+    old metrics identical to `bench-20261222T195831Z-standard`; segment match 1.0 for every diagnosed scenario
+    (prevalence_change 9/10 diagnosed, label_noise abstains).
+
+- Final `dev.py check` (after starting Docker Desktop; a first attempt had 29 DB errors because Postgres was down):
+  7/7; pytest **121 passed** (519 s); Vitest 14. README and HANDOFF updated to the session 8 suites.
+
+- CI rehearsal (local, from `scratchpad/ci-clean`, a copy of the 168 files `git ls-files -co --exclude-standard`
+  lists; no secrets, logs, results or data among them):
+  - `uv sync --frozen` (needs `UV_LINK_MODE=copy` on this OneDrive machine: uv cache hardlinks fail with os error
+    396), ruff check + format, mypy 58 files: clean;
+  - pytest `-o addopts="--import-mode=importlib"`: **121 passed** (700 s);
+  - SDK on Python 3.9.25 alone (`uv venv -p 3.9`, pytest + SDK only): 9 passed (one warning: the root `timeout`
+    pytest option is unknown without pytest-timeout);
+  - bench smoke `-j 2` + recompute: 12 rows, 0 failed, OK;
+  - web: frozen install, lint, typecheck, Vitest 14, `pnpm build` (12 routes) on Node 26 (CI uses 24);
+  - Compose: config OK; **build failed** on the web image (`/web/public` not found: empty folder, not kept by Git).
+    Fixed in `infra/web.Dockerfile` (`mkdir -p public` before the build); rebuilt OK; the web image served
+    `/benchmarks` with 200 on 127.0.0.1. Scratch images `sentinelml-ci-*` removed.
+  - Linux (Docker, from `scratchpad/ci-linux`, mounted read-only and copied in): `python:3.12-bookworm` + uv 0.14.0:
+    `uv sync --frozen`, ruff, format, mypy clean; pytest **121 passed, 0 skipped** (169 s), including the worker kill
+    test's POSIX branch; 333 DeprecationWarnings, all NumPy's "generic timedelta unit" from pandas 2.3.3 on NumPy
+    2.5.5 (not changed: dependency decision). Reproduced in a bare container: `pd.Timedelta(hours=1)` alone warns
+    (pandas `timedeltas.pyx` line 1807), so it is not this code. Local `.venv` is Python 3.11.9 / NumPy 2.4.6 (no
+    warning); CI and images are 3.12 / NumPy 2.5.5: the lockfile resolves NumPy by Python version. `node:24-bookworm-slim` (Node 24.24.0): frozen install, lint,
+    typecheck, Vitest 14, build: OK.
+
+- Dependency fixes ("do what is the best option"):
+  - `packages/core/pyproject.toml`: `numpy>=2.1,<2.5`; `uv lock` changed only NumPy (2.5.5 -> 2.4.6 on 3.12).
+  - `model/train.py`: dropped `C=1.0` (the default; deprecated in scikit-learn 1.10, used on 3.12).
+  - Local `uv sync --frozen` hit OneDrive "Access is denied" on `.venv` dist-info folders twice; the third run
+    succeeded and all packages import.
+  - Windows `dev.py check`: 7/7, pytest **121 passed** (625 s), Vitest 14.
+  - Linux `python:3.12-bookworm` job: 121 passed, **0 warnings** (was 333).
+  - Smoke bench `bench-20261223T105403Z-smoke`: recompute OK; all 12 runs identical (every scalar field except
+    timings) to the same seed/scenario/strategy in `bench-20261222T204419Z-standard`.
+  - Still split by Python version in the lock: scikit-learn 1.9.1 / 1.10.0, SciPy 1.17.1 / 1.18.1.
+  - Standard suite on Linux `python:3.12-bookworm` (Python 3.12.16, NumPy 2.4.6, SciPy 1.18.1, scikit-learn 1.10.0,
+    pandas 2.3.3): `results/bench-20261223T145306Z-standard-linux-py312`, 135 rows, 0 failed, recompute OK (in the
+    container and again on Windows). All 135 runs identical to `bench-20261222T204419Z-standard` in every field
+    except timings (`timings`, `*_s`, `*_ms`).
+
+## Session 9 (2026-12-24, verified): outcome audit, policy monitor-v3
+Owner said "do what is the best option"; chosen because label noise was the main diagnosis gap (always abstained)
+and commit/push/publish need explicit authorisation.
+- Core:
+  - `sim/audit.py`: `AuditConfig(fraction=0, error_rate=0.02, lag_events=750)`, `audit_outcomes()`; own RNG stream
+    (spawn key 1009), records `true_label` of the impaired frame (the world after concept/base-rate changes, before
+    label-feed faults). Lives in the simulator; detectors never read it.
+  - `monitoring/config.py` + `configs/monitoring/monitor-v3.json`: version monitor-v3; `audit_window_seconds`
+    108,000, `audit_min_n` 30, `audit_max_disagreement` 0.05. admin route and worker load monitor-v3.json.
+  - `monitoring/engine.py`: `visible()` ignores `source == "audit"`; `audit_agreement()` (as-of safe, latest per
+    source, per segment); `trailing["audit"]` only when audit outcomes exist; skipped for stored v1/v2 policies.
+  - `monitoring/policy.py`: `label_disagreement` alert (Wilson z = 3.29 lower bound > 0.05, n >= 30), immediate.
+  - `investigate/investigator.py`: `ev:audit:<scope>` evidence; label_quality supported when disagreement is
+    elevated (score max(concept, 1.5) + 2, segment when one scope), contradicted when the audit's upper bound is below
+    the label shift's |observed - reference|; action fix_upstream with label rationale.
+  - `bench/offline.py` `run_scenario(..., audit=)`: monitoring gets primary + audit; recovery/baselines primary only.
+- API/worker/SDK/web: `OutcomeEvent.source` + check constraint + unique key incl. source; migration `0002`;
+  `OutcomeIn.source`; `load_frames` returns source; `recovery.primary_labels()`; `RunConfig.audit_fraction` (in the
+  resolved config only when > 0, so old hashes hold); worker sends audit outcomes; SDK `log_outcome(source=)`; lab
+  field "Audited outcomes (%)"; incident drawer line for `label_disagreement`; OpenAPI + generated types refreshed.
+- Tests added: core 7 (audit never a correction; as-of audit agreement + pre-v3 skip; alert rule; investigator
+  supports / rules out / stays tied without audit; simulator audit); API 4 (stored beside primary; compared not used,
+  alert end to end; models match migrations; replay sends audit only when asked).
+- Seed 42 direct: label_noise with 10% audit -> label_quality supported, src_c (12/44 disagree vs 1-3 elsewhere),
+  fix_upstream; concept_change / prevalence_change unchanged; null 0 alerts.
+- Benchmarks (all 0 failed, recompute OK):
+  - `bench-20261223T191215Z-standard` (monitor-v3, no audit): 135/135 runs identical to `bench-20261222T204419Z`
+    except timings.
+  - `bench-20261223T195649Z-standard-audit10`: label_noise diagnosis 0/5 -> 5/5, segment 5/5; only other change:
+    label_noise duplicates/run 2.6 -> 3.8. Baselines unchanged; null 0 false alerts.
+  - `bench-20261223T232419Z-standard-audit10` (holdout 100-109): label_noise 0/10 -> 10/10, segment 10/10;
+    duplicates 3.2 -> 5.0; seed 107's existing false alert remains; everything else as `bench-20261222T211604Z`.
+- Final `dev.py check`: 7/7, pytest **132 passed** (458 s), Vitest 14. Playwright against `dev.py up`: **7/7**
+  (5.3 min), including axe on the lab page with the new field.
+- Product path: lab run 6 (`label_noise` preset = segment `src_e`, duration 6000, `audit_fraction` 0.1, project 13
+  in the dev DB): incident "Recall fell for src_e" (performance src_e, label_shift src_e, performance *); no
+  `label_disagreement`; investigation abstained (concept 2.6 = label quality 2.6). Stored checkpoints: `src_e`
+  audit n at most 29 (< `audit_min_n` 30); 8/25 disagreed at 2026-01-08T10:30. Not tuned after the fact: recorded
+  as a limit (small segments need a larger audit share or longer look-back).
+- Not done: no real audit data has been tried.
+
+## Next steps (in order)
+1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
+2. Owner decisions:
+   - pushing the repo, which is needed for a CI run (the workflow has never run);
+   - publishing release assets or packages;
+   - whether to remove the `sentinelml-rc` stack and the scratchpad `clean/` copy.
+
+## How to resume
+```bash
+docker compose -f infra/docker-compose.yml up -d db          # Postgres on 127.0.0.1:55432
+.venv/Scripts/python scripts/dev.py check                     # ruff, mypy, pytest, eslint, tsc, vitest
+.venv/Scripts/python scripts/dev.py up                        # migrations + api + worker + web (dev)
+# API tests need a disposable DB (created already: sentinel_test)
+SENTINEL_TEST_DATABASE_URL=postgresql+psycopg://sentinel:sentinel-local-only@127.0.0.1:55432/sentinel_test \
+  PYTHONUTF8=1 .venv/Scripts/python -m pytest -o addopts="--import-mode=importlib"
+.venv/Scripts/python scripts/bench.py --profile smoke -j 4 && .venv/Scripts/python scripts/recompute_bench.py --latest
+.venv/Scripts/python scripts/backup.py backup
+cd apps/web && PATH="$HOME/.local/tools/node-v26.15.1-win-x64:$PATH" node node_modules/next/dist/bin/next build
+SENTINEL_PW_CHANNEL=chrome node node_modules/@playwright/test/cli.js test   # needs a finished demo run and next start
+```
+PowerShell: `$env:SENTINEL_TEST_DATABASE_URL = "postgresql+psycopg://sentinel:sentinel-local-only@127.0.0.1:55432/sentinel_test"`, then `.venv\Scripts\python -m pytest -o addopts="--import-mode=importlib"`.
