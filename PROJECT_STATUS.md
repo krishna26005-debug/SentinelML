@@ -1,7 +1,7 @@
 # SentinelML — project status
 
-Last updated: 2026-12-24 (session 9). Initial commit `4fc142a` on `main` (made at the owner's request); nothing pushed,
-no remote configured.
+Last updated: 2026-12-24 (session 9). Pushed to https://github.com/krishna26005-debug/SentinelML (`main`, at the
+owner's request). CI passes on GitHub: all 5 jobs on `ebff4aa`.
 
 ## Phase checklist
 - [x] 0 Foundation
@@ -25,7 +25,7 @@ no remote configured.
     - `.dockerignore`, `.env.example`, `scripts/backup.py`, `scripts/dev.py`, `.github/workflows/ci.yml`.
     - README, LICENSE (canonical Apache-2.0 text, md5 86d3f3a9…), NOTICE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, CHANGELOG.
     - `docs/architecture.md`, `docs/api.md`, `docs/benchmarks.md`.
-  - To do: clean-checkout README rehearsal (including `scripts/dev.py up`, not yet run), release assets, a CI run (needs a pushed repo; owner's call).
+  - To do: clean-checkout README rehearsal (including `scripts/dev.py up`, not yet run), release assets. (CI now runs on GitHub and passes.)
 - [x] API integration tests on Postgres: `services/api/tests`, 25 tests (one marked `slow`)
 
 ## Verified this session (commands run on this machine)
@@ -58,7 +58,7 @@ no remote configured.
   - `scripts/demo_flow.py --api http://127.0.0.1:18000` passed every check: diagnosis → frozen data_correction → forward ΔAP +0.243 [0.191, 0.282] → activation (probe 0.989 → 0.463) → next 50 predictions on p2 → rollback (probe 0.989) → stale approval 409 → audit trail.
   - Playwright against the Compose web container (`SENTINEL_WEB_URL=http://127.0.0.1:13000`): 7/7.
   - The stack is stopped, not removed. Remove it with `docker compose -p sentinelml-rc -f infra/docker-compose.yml down -v`.
-- **Not yet run on GitHub:** the CI workflow. Its jobs were run locally from a clean copy in session 8 (below).
+- **CI on GitHub (2026-12-24):** passes, all 5 jobs on `ebff4aa` (see Session 10).
 
 ## Standard benchmark results (seeds 42–46, from summary.json)
 | scenario | SentinelML detect / false alerts per run / diagnosis | fixed-threshold detect / false alerts per run | SentinelML action, forward ΔAP | periodic retrain ΔAP |
@@ -100,7 +100,7 @@ Latency, medians on this laptop:
 - SentinelML raises one alert per condition. Its alert-level duplicates are high (unit_scale 8.4 per run); at incident level they are 0.
 - Benchmarks page: on wide tables the diagnosis, ΔAP and recovery columns are off-screen at 1440 px (the table scrolls). Consider a narrower default column set.
 - Benchmark suites run before the first commit have an empty `code_revision`; new runs record the commit.
-- The SDK is tested on 3.11 here; CI has a Python 3.9 job (not run yet).
+- The SDK is tested on 3.11 here and on Python 3.9 in CI (passing).
 - Stored evaluation 1 keeps the old reason wording. The demo probe is an `src_a` record, so it scores the same under p1 and p2.
 - Worker takeover mid-replay is tested in-process (`test_worker_takeover.py`) and with a real hard-killed worker process (`test_worker_process_kill.py`). The Compose containers have not been killed this way.
 
@@ -301,11 +301,20 @@ and commit/push/publish need explicit authorisation.
   as a limit (small segments need a larger audit share or longer look-back).
 - Not done: no real audit data has been tried.
 
+## Session 10 (2026-12-24, verified): first commit, push and CI
+- Commits at the owner's request: `4fc142a` (initial, 172 files), `1597f10` (docs), `ebff4aa` (CI fix). Remote
+  `origin` = https://github.com/krishna26005-debug/SentinelML; `main` tracks `origin/main`.
+- First CI run (`1597f10`): python, web, bench-smoke and compose-build passed; `sdk-py39` failed in
+  `actions/setup-python` ("The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04").
+- Fix: the job installs 3.9 with uv (`uv venv -p 3.9 .venv-sdk`). Same commands run locally first: Python 3.9.25,
+  9 passed.
+- Second run (`ebff4aa`, https://github.com/krishna26005-debug/SentinelML/actions/runs/51641404337): all 5 jobs passed.
+- `scripts/bench.py` now records `code_revision` (checked: `_git()` returned `4fc142a…`, not dirty).
+- `gh` is not installed; CI status was read from the public GitHub API.
+
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
-   - pushing the repo (committed locally as `4fc142a`; needs a remote URL), which is needed for a CI run (the workflow
-     has never run);
    - publishing release assets or packages;
    - whether to remove the `sentinelml-rc` stack and the scratchpad `clean/` copy.
 

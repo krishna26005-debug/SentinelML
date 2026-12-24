@@ -1,8 +1,8 @@
 # SentinelML handoff (2026-12-23)
 
-Everything below was run on one Windows 11 laptop. The code is committed locally (initial commit `4fc142a` on `main`, 2026-12-24); nothing has been pushed, published
-or deployed, and no remote is configured. The CI
-workflow has never run on GitHub; its jobs were run locally from a clean copy (see Known gaps). These are local results; they do not show production readiness.
+Everything below was run on one Windows 11 laptop. The code is pushed to https://github.com/krishna26005-debug/SentinelML (`main`). The CI workflow passes on GitHub
+(all 5 jobs, commit `ebff4aa`). Nothing has been published, tagged or deployed. Apart from CI, these are local
+results; they do not show production readiness.
 
 ## What works
 - **Incident replay with a paired control.**
@@ -101,13 +101,18 @@ Recompute passed on both.
   the hypothesis name none; that case has no benchmark scenario.
 - The base-rate and delay rules were measured on one simulator and one real stream. The delay rule has never fired
   on real data.
-- The CI workflow has never run on GitHub (it needs a pushed repo). Its commands were run locally on 2026-12-23 from
+- CI on GitHub: the first run (`1597f10`) failed only in `sdk-py39`. `ubuntu-latest` is now Ubuntu 26.04 and
+  `actions/setup-python` has no Python 3.9 build for it, so the job now installs 3.9 with uv. The next run (`ebff4aa`,
+  https://github.com/krishna26005-debug/SentinelML/actions/runs/51641404337) passed all 5 jobs: python, web, sdk-py39, bench-smoke, compose-build.
+  `actions/checkout@v4` and `setup-python@v5` still target the deprecated Node.js 20 (a warning; the runner forces
+  Node 24).
+- Before the push, the CI commands were run locally on 2026-12-23 from
   a copy holding only the 168 files Git would track: `uv sync --frozen`, ruff, mypy, pytest (121 passed, importlib
   mode), the SDK on Python 3.9.25 (9 passed), the benchmark smoke run and recompute, the web job (frozen install,
   lint, typecheck, 14 tests, production build) and the Compose build. The Compose build failed on a fresh copy and is
   fixed (see CHANGELOG). The Python and web jobs were also run in Linux containers (`python:3.12-bookworm` with uv
   0.14.0: 121 passed, 0 skipped, including the POSIX kill path; `node:24-bookworm-slim`, Node 24.24.0: lint,
-  typecheck, 14 tests, build). Not covered: GitHub's runners and actions themselves.
+  typecheck, 14 tests, build).
 - NumPy is capped below 2.5 (`packages/core/pyproject.toml`). With pandas 2.3.3, NumPy 2.5 warns inside pandas' own
   `Timedelta` constructor that a "generic" unit will become an error (333 warnings in a Linux test run). Lift the cap
   once a pandas release fixes this.
@@ -121,10 +126,10 @@ Recompute passed on both.
   runs record the commit (checked: `scripts/bench.py`'s `_git()` returns `4fc142a…`, not dirty).
 
 ## Release readiness
+- **CI:** passes on GitHub (all 5 jobs).
 - **Ready locally:** builds, tests, Compose, backup/restore, a clean-checkout README run, LICENSE (Apache-2.0),
   NOTICE, SECURITY, CONTRIBUTING, CHANGELOG.
 - **Needs the owner:**
-  - a first commit and push, then a CI run;
   - release assets or tags;
   - any package publishing;
   - any public deployment (showcase mode).
