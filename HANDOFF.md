@@ -163,8 +163,8 @@ Read `PROJECT_STATUS.md` first. It has the phase checklist, every verified resul
 **Current local state:**
 - The dev Postgres container is running.
 - No API, worker or web processes are running.
-- The `sentinelml-rc` Compose stack is stopped but not removed. To remove it:
-  `docker compose -p sentinelml-rc -f infra/docker-compose.yml down -v`.
+- The `sentinelml-rc` Compose stack (containers, volumes, built images) was removed on 2026-12-24 at the owner's
+  request.
 - The dev database holds UCI projects 8, 9, 11 and 12, plus project 10: a partial run that was aborted after records
   were dropped. Ignore it.
 - The UCI download (about 970 MB) is in `data/external/`, which Git ignores.

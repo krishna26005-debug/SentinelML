@@ -311,12 +311,15 @@ and commit/push/publish need explicit authorisation.
 - Second run (`ebff4aa`, https://github.com/krishna26005-debug/SentinelML/actions/runs/51641404337): all 5 jobs passed.
 - `scripts/bench.py` now records `code_revision` (checked: `_git()` returned `4fc142a…`, not dirty).
 - `gh` is not installed; CI status was read from the public GitHub API.
+- At the owner's request, removed the `sentinelml-rc` Compose stack (`down -v --rmi local`: 5 containers, 2 volumes,
+  4 built images) and the scratchpad `clean/` copy. The dev Postgres (`sentinelml-db-1`) is untouched.
 
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
    - publishing release assets or packages;
-   - whether to remove the `sentinelml-rc` stack and the scratchpad `clean/` copy.
+   - any public deployment;
+   - whether to raise the audit share or look-back for small segments (src_e never reached `audit_min_n`).
 
 ## How to resume
 ```bash
