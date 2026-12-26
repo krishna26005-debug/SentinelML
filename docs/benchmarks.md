@@ -10,6 +10,7 @@ python scripts/bench.py --profile smoke -j 4       # 4 scenarios x seed 42      
 python scripts/bench.py --profile standard -j 4    # 9 scenarios x seeds 42-46        (~15 min)
 python scripts/recompute_bench.py --latest         # exit 0 = summary matches runs.jsonl
 python scripts/bench.py --profile standard -j 4 --audit-fraction 0.1   # same, with a simulated 10% outcome audit
+python scripts/bench.py --profile standard -j 4 --audit-fraction 0.1 --audit-allocation by_segment --segment src_e
 ```
 
 `--audit-fraction` adds a simulated independent audit (`sentinel_core.sim.audit`): that share of predictions also
@@ -17,6 +18,12 @@ gets an audit outcome, recorded from the simulated world before any fault in the
 reviewer error, arriving 750 events after the prediction. The suite folder gets an `-audit<percent>` suffix and the
 manifest records the audit settings. The 10% / 750-event setting was chosen from a sample-size calculation before
 any audit suite was run: it gives roughly 30–50 audited records in the faulted segment by decision time.
+
+`--audit-allocation by_segment` spends the same audit budget equally on every source segment instead of in
+proportion to traffic (suffix `-byseg`). `--segment src_e` puts every scenario's fault on that segment instead of
+the default `src_c` (suffix `-src_e`). Both are recorded in the manifest only when used, so earlier suites keep their
+configuration hash. With a uniform 10% audit, label noise on the smallest segment (`src_e`, 11% of traffic) was
+diagnosed in 1/10 held-out runs; split by segment, 9/10 (docs/detection.md, "Audit coverage").
 
 Results go to `results/bench-<UTC>-<profile>/` (gitignored) and appear on the `/benchmarks` page.
 

@@ -76,6 +76,27 @@ chargeback reconciliation, a second annotator. It is sent like any outcome, with
   lower bound (z = 3.29) of its disagreement rate exceeds `audit_max_disagreement` (5%). The tolerance includes the
   reviewer's own error rate.
 
+### Audit coverage
+
+A segment is read only once it has `audit_min_n` pairs in the window, so a small or rarely audited segment can stay
+below that for a whole incident, and its label problems are then never flagged.
+- **The arithmetic, at the demo's settings.** The window holds 3,000 events, but an audit outcome arrives 750 events
+  after its prediction, so about 2,250 events in each window can have one. A segment with 11% of traffic and a 10%
+  audit therefore averages 2,250 x 0.11 x 0.10 = 25 pairs, fewer than 30.
+- **What the project page shows.** Once audit outcomes exist, the overview strip gains **Audit coverage**: how many
+  segments have at least `audit_min_n` pairs at the cursor. For the smallest segment short of that, it shows how
+  many times its current audit rate it would need. That is the Poisson mean at which the pair count reaches
+  `audit_min_n` with 90% probability, divided by the count now (`sentinel_core.monitoring.audit_coverage`). It is
+  advice for whoever runs the audit, not an alert. Segments with no audited pair at all are not listed.
+- **What to do about it.** Sample the audit by segment rather than in proportion to traffic: the same budget split
+  equally over segments gives each about 2,250 x (0.10 / 5) = 45 pairs per window here. The simulator offers this
+  as `AuditConfig(allocation="by_segment")` and `scripts/bench.py --audit-allocation by_segment`. Held out (seeds
+  300-309, label noise on `src_e`), this took the diagnosis from 1/10 runs to 9/10, with no extra false alerts.
+  On `src_c`, which gets slightly less audit this way, it stayed at 10/10.
+- **What did not work.** Reading small segments over a longer window (monitor-v4 draft, not adopted). On held-out
+  seeds it alerted too late for the diagnosis, and it reopened alerts after the fault had ended. See
+  PROJECT_STATUS.md, session 11.
+
 ## Investigator use of the label rules
 
 **Label delay.** It becomes the `label_delay` hypothesis, and the recommended action is "wait for labels".

@@ -195,7 +195,12 @@ function PrimaryAction({ o, projectId, asOf }: { o: Overview; projectId: number;
 
 function KpiStrip({ items }: { items: StripItem[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
+    <dl
+      className={cx(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line",
+        items.length > 4 ? "md:grid-cols-5" : "md:grid-cols-4",
+      )}
+    >
       {items.map((s) => (
         <div key={s.key} className="flex flex-col gap-0.5 bg-panel px-4 py-3">
           <dt className="flex items-center gap-1.5 text-xs text-fg-3">

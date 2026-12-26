@@ -620,3 +620,28 @@ def test_without_an_audit_label_noise_and_concept_change_stay_tied():
     tr = {"start": "a", "end": "b", "integrity": [], "drift": {}, "outcomes": {}}
     rep = build_report(_ctx(tr, [shifted, _perf_b()]))
     assert rep.abstained
+
+
+# ---------- audit coverage advice ----------
+
+
+def test_audit_shortfall_names_segments_below_min_n_and_the_audit_they_need():
+    from scipy.stats import poisson
+    from sentinel_core.monitoring.audit_coverage import audit_shortfall, poisson_mean_for
+
+    m = poisson_mean_for(30, 0.9)
+    assert poisson.sf(29, m) >= 0.9 - 1e-9 and poisson.sf(29, m - 0.01) < 0.9
+    audit = {
+        "start": "a",
+        "end": "b",
+        "overall": {"k": 10, "n": 200},
+        "segments": {"src_a": {"k": 3, "n": 80}, "src_e": {"k": 2, "n": 24}, "src_d": {"k": 1, "n": 29}},
+        "tolerance": 0.05,
+        "min_n": 30,
+        "z": 3.29,
+    }
+    short = audit_shortfall(audit)
+    assert [e["segment"] for e in short] == ["src_e", "src_d"]  # smallest first; src_a has enough
+    assert short[0]["factor"] == pytest.approx(m / 24)
+    assert short[0]["factor"] > 1.5  # 24 pairs now; reaching 30 reliably needs about 37
+    assert audit_shortfall(None) == [] and audit_shortfall({**audit, "segments": {}}) == []

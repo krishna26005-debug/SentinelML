@@ -86,7 +86,13 @@ def _row(seed: int, scenario: str, strategy: str, **kw: Any) -> dict[str, Any]:
     return base
 
 
-def run_one(seed: int, scenario: str, audit_fraction: float = 0.0) -> list[dict[str, Any]]:
+def run_one(
+    seed: int,
+    scenario: str,
+    audit_fraction: float = 0.0,
+    segment: str | None = None,
+    audit_allocation: str = "uniform",
+) -> list[dict[str, Any]]:
     """All strategies for one (seed, scenario). Never raises: failures become rows."""
     from sentinel_core.bench.baselines import (
         compare_on_forward,
@@ -103,8 +109,11 @@ def run_one(seed: int, scenario: str, audit_fraction: float = 0.0) -> list[dict[
 
     stream = StreamConfig(seed=seed)
     fault = FaultSpec(kind=scenario)  # type: ignore[arg-type]
+    if segment is not None:
+        fault = fault.model_copy(update={"segment": segment})
     try:
-        r = run_scenario(stream, fault, keep_frames=True, audit=AuditConfig(fraction=audit_fraction))
+        audit = AuditConfig(fraction=audit_fraction, allocation=audit_allocation)  # type: ignore[arg-type]
+        r = run_scenario(stream, fault, keep_frames=True, audit=audit)
     except Exception as e:  # a failed run is a valid result
         err = f"{type(e).__name__}: {e}"
         return [
@@ -407,6 +416,8 @@ def _versions() -> dict[str, str | None]:
 
 
 def main() -> int:
+    from sentinel_core.schema import SOURCES
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--profile", choices=sorted(PROFILES), default="smoke")
     ap.add_argument("--seeds", type=int, nargs="*", help="override the profile's seeds")
@@ -418,6 +429,17 @@ def main() -> int:
         type=float,
         default=0.0,
         help="share of predictions that also get an independent audit outcome (sentinel_core.sim.audit)",
+    )
+    ap.add_argument(
+        "--audit-allocation",
+        choices=["uniform", "by_segment"],
+        default="uniform",
+        help="how the audit sample is drawn: in proportion to traffic, or the same budget split equally by segment",
+    )
+    ap.add_argument(
+        "--segment",
+        choices=SOURCES,
+        help="put every scenario's fault on this source segment instead of the default (src_c)",
     )
     a = ap.parse_args()
 
@@ -438,7 +460,17 @@ def main() -> int:
         "stream": StreamConfig().model_dump(mode="json", exclude={"seed"}),
         "monitoring_config_version": mc.version,
         # recorded only when used, so suites without an audit keep their configuration hash
-        **({"audit": AuditConfig(fraction=a.audit_fraction).model_dump()} if a.audit_fraction > 0 else {}),
+        # the allocation is recorded only when it is not the default, so earlier audit suites keep their hash
+        **(
+            {
+                "audit": AuditConfig(fraction=a.audit_fraction, allocation=a.audit_allocation).model_dump(
+                    exclude=set() if a.audit_allocation != "uniform" else {"allocation", "segment_field"}
+                )
+            }
+            if a.audit_fraction > 0
+            else {}
+        ),
+        **({"fault_segment": a.segment} if a.segment else {}),
         "recovery_policy_hash": pol.policy_hash(),
         "baselines": {
             "psi_limit": 0.2,
@@ -451,6 +483,8 @@ def main() -> int:
     config_hash = hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode()).hexdigest()[:16]
     started = datetime.now(UTC)
     tag = f"-audit{round(a.audit_fraction * 100)}" if a.audit_fraction > 0 else ""
+    tag += "-byseg" if a.audit_fraction > 0 and a.audit_allocation != "uniform" else ""
+    tag += f"-{a.segment}" if a.segment else ""
     out = a.out / f"bench-{started.strftime('%Y%m%dT%H%M%SZ')}-{a.profile}{tag}"
     out.mkdir(parents=True, exist_ok=False)
     rev, dirty = _git()
@@ -493,12 +527,14 @@ def main() -> int:
 
     if a.jobs > 1:
         with ProcessPoolExecutor(max_workers=a.jobs) as ex:
-            futs = [ex.submit(run_one, s, sc, a.audit_fraction) for s, sc in tasks]
+            futs = [
+                ex.submit(run_one, s, sc, a.audit_fraction, a.segment, a.audit_allocation) for s, sc in tasks
+            ]
             for f in as_completed(futs):
                 keep(f.result())
     else:
         for s, sc in tasks:
-            keep(run_one(s, sc, a.audit_fraction))
+            keep(run_one(s, sc, a.audit_fraction, a.segment, a.audit_allocation))
     raw.close()
 
     runs.sort(key=lambda r: (r["scenario"], r["seed"], STRATEGIES.index(r["strategy"])))

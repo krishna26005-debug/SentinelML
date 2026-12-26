@@ -578,6 +578,32 @@ def overview(
             else ("ok" if cov["value"] >= cfg.min_label_coverage else "warn"),
         ),
     ]
+    audit = tr.get("audit")
+    if audit and audit.get("segments"):
+        from sentinel_core.monitoring.audit_coverage import audit_shortfall
+
+        # advice for whoever runs the audit, from the stored checkpoint: which segments the label-disagreement
+        # rule cannot read yet. Segments with no audited pair at all are not listed in the checkpoint.
+        short, segs = audit_shortfall(audit), audit["segments"]
+        first = short[0] if short else None
+        strip.append(
+            schemas.StripItem(
+                key="audit_coverage",
+                label="Audit coverage",
+                value=float(len(segs) - len(short)),
+                display=f"{len(segs) - len(short)}/{len(segs)}",
+                unit="segments",
+                denominator=f"segments with ≥{audit['min_n']} audited outcomes",
+                comparison=(
+                    f"{first['segment']}: {first['n']}; audit about {first['factor']:.1f}× as many"
+                    if first and first["factor"]
+                    else (
+                        f"{first['segment']}: no audited outcomes" if first else "all segments can be checked"
+                    )
+                ),
+                status="warn" if short else "ok",
+            )
+        )
     if mature:
         w = mature[-1]
         ap = (w.get("average_precision") or {}).get("value")

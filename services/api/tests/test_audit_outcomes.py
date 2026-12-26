@@ -109,6 +109,10 @@ def test_audit_outcomes_are_compared_not_used_as_labels(client: Any, make_projec
     # audit labels are not corrections: coverage and the performance number are what the primary labels give
     assert strip(after, "coverage") == strip(before, "coverage") == 1.0
     assert strip(after, "primary_metric") == strip(before, "primary_metric")
+    # audit coverage is shown only once audit outcomes exist; the one segment (north) has 200 pairs
+    assert "audit_coverage" not in {x["key"] for x in before["strip"]}
+    cov = next(x for x in after["strip"] if x["key"] == "audit_coverage")
+    assert (cov["display"], cov["status"]) == ("1/1", "ok")
 
     incidents = client.get(f"/v1/projects/{p['id']}/incidents").json()
     alerts = [a for i in incidents for a in client.get(f"/v1/incidents/{i['id']}").json()["alerts"]]

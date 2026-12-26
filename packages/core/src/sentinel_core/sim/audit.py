@@ -8,11 +8,18 @@ reconciliation, a second annotator. The simulator models it as part of the simul
 * untouched by faults in the primary label feed (label noise, delays), because the reviewer does not use it;
 * with its own error rate, so audit and primary labels disagree a little even on a clean stream.
 
+``allocation`` says how the sample is drawn. ``uniform`` audits every row with probability ``fraction``.
+``by_segment`` spends the same budget (``fraction`` of all rows, in expectation) equally on every segment of
+``segment_field``. A segment with share s is then audited at rate fraction / (number of segments x s), capped at
+1. Small segments get as many audited rows as large ones.
+
 Monitoring sees only the emitted labels, ingested with ``source="audit"`` through the same path as every
 other outcome. Nothing here is read by the detectors or the investigator directly.
 """
 
 from __future__ import annotations
+
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -25,6 +32,8 @@ class AuditConfig(BaseModel):
     fraction: float = Field(default=0.0, ge=0.0, le=1.0)  # share of predictions audited; 0 = no audit
     error_rate: float = Field(default=0.02, ge=0.0, le=0.5)  # the reviewer's own error rate
     lag_events: int = Field(default=750, ge=0)  # audit outcome arrives this many events after the prediction
+    allocation: Literal["uniform", "by_segment"] = "uniform"
+    segment_field: str = "source"  # used by allocation="by_segment"
 
 
 def audit_outcomes(
@@ -36,7 +45,12 @@ def audit_outcomes(
         return pd.DataFrame(columns=cols)
     rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(AUDIT_SEED_KEY,)))
     n = len(impaired)
-    picked = rng.random(n) < cfg.fraction
+    rate: float | np.ndarray = cfg.fraction
+    if cfg.allocation == "by_segment":
+        seg = impaired[cfg.segment_field].astype(str)
+        share = seg.map(seg.value_counts(normalize=True)).to_numpy(dtype=float)
+        rate = np.minimum(1.0, cfg.fraction / (seg.nunique() * share))
+    picked = rng.random(n) < rate
     wrong = rng.random(n) < cfg.error_rate
     outcome = impaired["true_label"].to_numpy().astype(int)  # the world's outcome, before label-feed faults
     label = np.where(wrong, 1 - outcome, outcome)

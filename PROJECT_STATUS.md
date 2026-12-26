@@ -314,12 +314,134 @@ and commit/push/publish need explicit authorisation.
 - At the owner's request, removed the `sentinelml-rc` Compose stack (`down -v --rmi local`: 5 containers, 2 volumes,
   4 built images) and the scratchpad `clean/` copy. The dev Postgres (`sentinelml-db-1`) is untouched.
 
+## Session 11 (2026-12-26, verified; change NOT adopted): small segments and the outcome audit
+**Problem.** With a 10% audit, `src_e` (11% of traffic) has about 2,250 x 0.11 x 0.10 = 25 audit/primary pairs in
+the 108,000 s window: the window holds 3,000 events, and audit labels arrive 750 events after the prediction. That
+is below `audit_min_n` (30), so label noise on `src_e` is never flagged (lab run 6).
+
+**Design (dev seeds 42-46 only)**, scratch analysis of label_noise (30% flips, onset 3001, 6,000 events) on each
+segment, mirroring `audit_agreement` and the alert rule:
+
+| option | src_e detected | src_e median delay (events) | false checkpoints | src_e alert linger (events) |
+|---|---|---|---|---|
+| current: 10% uniform | 0/5 | - | 0 | - |
+| 20% uniform audit | 5/5 | 1,749 | 0 | 1,749 |
+| 10% stratified by segment | 5/5 | 1,499 | 0 | 1,749 |
+| 10% + look-back up to 2x for scopes under `audit_min_n` | 5/5 | 2,999 | 0 | 2,999 |
+| 10% + look-back up to 3x | 5/5 | 2,999 | 0 | 2,999 |
+
+Segments a-d were detected 5/5 under every option.
+
+**Chosen: look-back up to 2x, as policy `monitor-v4`.** SentinelML cannot choose how a user samples their audit,
+but it can choose how it reads one. This fix costs no extra labelling, and scopes that already reach `audit_min_n`
+are read as before. Cost: small segments alert about 1,250 events later, and their alerts stay on about 1,250
+events longer, than with a bigger audit. The docs will recommend stratified audits to users who can choose.
+Stored policies v1-v3 keep their behaviour.
+
+**Evaluation plan (fixed before any holdout run).**
+- Fresh seeds 200-209 (never run before), `--audit-fraction 0.1 --segment src_e`, scenarios `none` and
+  `label_noise`.
+- Baseline run with the current code (v3) first, then the same command after the change (v4).
+- Primary result: label_noise on src_e, the share of runs whose diagnosis is correct (label_quality).
+- Secondary: detection delay, false alerts, and duplicates.
+- Pass: at least 8/10 correct under v4, with no more false alerts than v3 on `none` and `label_noise`.
+- Regression: the standard suite (seeds 42-46) with and without `--audit-fraction 0.1` must match the
+  session 9 suites (`bench-20261223T191215Z-standard`, `bench-20261223T195649Z-standard-audit10`) in every
+  field but timings. Any difference is reported.
+- Whatever the result, it is recorded here, and nothing is tuned against the holdout afterwards.
+
+**Results (holdout seeds 200-209, `--scenarios none label_noise --audit-fraction 0.1 --segment src_e -j 4`,
+recompute OK for both).** The benchmark's label_noise lasts 5,000 events, not the lab preset's 6,000.
+
+| | v3 (`bench-20261226T102908Z-standard-audit10-src_e`) | v4 (`bench-20261226T104037Z-standard-audit10-src_e`) |
+|---|---|---|
+| label_noise diagnosed (label_quality) | 1/10 (8 abstain, 1 wrong) | 6/10 (3 abstain, 1 concept_drift) |
+| label_noise detected | 10/10 (by other alerts) | 10/10 |
+| label_noise false alerts | 0 | 1 (seed 204) |
+| none: false alerts | 0 | 0 |
+
+**Verdict: fails the pass rule** (needs at least 8/10, and no more false alerts than v3). Not adopted. Why, from
+inspecting seeds 202, 204 and 209 (to explain the result, not to tune):
+- **Too slow for the diagnosis.** On 202 and 209, `label_disagreement:src_e` fired, but 10 and 5 hours after
+  the diagnosis was taken (1,500 events after the first alert, a recall alert). The look-back reaches 30 pairs only
+  later in the fault.
+- **Reopening.** On 204, the alert went quiet, then reopened as `#2`, 1.5 days after the fault ended. Its scope had
+  switched back to the long window, which still held rows from the fault period.
+- The scratch design analysis did not model the diagnosis deadline or cooldown episodes, so it missed both costs.
+
+**State:** the v4 code, `configs/monitoring/monitor-v4.json`, two new tests and the `scripts/bench.py --segment`
+option are in the working tree, uncommitted. The regression suites were not run because the change is not adopted.
+Options, for the owner: revert v4 and keep `--segment`; or try another design (for example stratified audit
+sampling, or a planner that tells users the per-segment audit rate they need), evaluated on fresh seeds
+(300-309).
+
+## Session 11b (2026-12-26, verified): audit sampled by segment, and audit-coverage advice
+- **Reverted** the monitor-v4 look-back (core files, both tests, both loaders, `monitor-v4.json`). Kept
+  `scripts/bench.py --segment`.
+- **Simulator option.** `AuditConfig.allocation`: `uniform` (the default; draws exactly the same rows as before) or
+  `by_segment`. `by_segment` spends the same budget equally on each segment: rate = fraction / (segments x share),
+  capped at 1. New test in `test_simulation.py`. `bench.py --audit-allocation` is recorded in the manifest only
+  when it is not `uniform`. No monitoring policy change: still monitor-v3.
+- **Full pipeline on dev seeds 42-46** (`--scenarios none label_noise --audit-fraction 0.1 --segment src_e`,
+  output in the scratchpad):
+  - label_noise on src_e: uniform 0/5 correct (4 abstain), by_segment 5/5 (segment named 5/5);
+  - none: 0 false alerts for both.
+
+**Holdout plan (fixed before the run).**
+- Seeds: fresh seeds 300-309, policy monitor-v3, `--audit-fraction 0.1 -j 4`.
+- Four suites:
+  - A: uniform, `--segment src_e`, scenarios none and label_noise;
+  - B: by_segment, `--segment src_e`, scenarios none and label_noise;
+  - C: uniform, default segment (src_c), label_noise;
+  - D: by_segment, default segment (src_c), label_noise.
+- Pass, all three must hold:
+  - B label_noise has at least 8/10 correct;
+  - B has no more false alerts than A, in either scenario;
+  - D has at least as many correct as C (the segments that lose audit share must not get worse).
+- Results are recorded here whatever they are, and nothing is tuned against seeds 300-309.
+
+**Holdout results (seeds 300-309, every suite 0 failed, recompute OK).**
+
+| suite | results folder | label_noise correct | false alerts (label_noise / none) |
+|---|---|---|---|
+| A uniform, src_e | `bench-20261226T110037Z-standard-audit10-src_e` | 1/10 (7 abstain, 2 wrong) | 0 / 0 |
+| B by_segment, src_e | `bench-20261226T110752Z-standard-audit10-byseg-src_e` | 9/10 (segment 9/9; seed 307 wrong) | 0 / 0 |
+| C uniform, src_c | `bench-20261226T111436Z-standard-audit10` | 10/10 | 1 (seed 307) / - |
+| D by_segment, src_c | `bench-20261226T111814Z-standard-audit10-byseg` | 10/10 | 1 (seed 307) / - |
+
+- **Verdict: passes** all three rules.
+- On src_c, the seed-307 false alert occurs under both allocations.
+- In B, src_e detection delays range from 1,250 to 2,750 events.
+- Duplicates per label_noise run: A 2.2, B 2.7.
+
+**Product side: audit-coverage advice.**
+- `sentinel_core.monitoring.audit_coverage`: `audit_shortfall` lists segments below `audit_min_n` audited pairs,
+  each with the factor its audit rate would need. The factor is the Poisson mean that gives P(N >= min_n) >= 0.9
+  (37.2 for 30), divided by the pairs counted now.
+- The project overview strip gains **Audit coverage** (`audit_coverage`) once audit outcomes exist. It reads the
+  stored checkpoint, so it is as-of safe. The web strip uses 5 columns when it has 5 items.
+- Tests: core `test_audit_shortfall_names_segments_below_min_n_and_the_audit_they_need`; the API audit test now
+  checks the strip item.
+- Limit: a segment with no audited pair at all does not appear in the checkpoint, so it is not listed.
+- No monitoring policy change; still monitor-v3.
+
+**Regression.** `bench-20261226T112444Z-standard-audit10` (seeds 42-46, uniform 10% audit, recompute OK): all 135
+runs identical to `bench-20261223T195649Z-standard-audit10` except `timings`, with the same config hash
+`16a9aa8470e5f953`.
+
+**Checks.**
+- `dev.py check`: 7/7, with pytest 134 passed (374 s, test DB set) and Vitest 14.
+- Not run: Playwright, and a browser look at the 5-column strip. The strip change is a class switch, checked by
+  eslint and tsc only.
+- Uncommitted.
+
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
    - publishing release assets or packages;
    - any public deployment;
-   - whether to raise the audit share or look-back for small segments (src_e never reached `audit_min_n`).
+   - whether to add the by-segment audit split to the simulation lab (the offline benchmark has it; the lab
+     preset on src_e still uses a uniform audit).
 
 ## How to resume
 ```bash

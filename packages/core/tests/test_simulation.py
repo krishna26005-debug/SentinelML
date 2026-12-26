@@ -111,3 +111,25 @@ def test_simulated_audit_records_the_world_not_the_label_feed():
     # with no audit configured nothing is emitted, and the generator's own streams are untouched
     assert audit_outcomes(noisy, AuditConfig(), cfg.seed, cfg.event_interval_s).empty
     assert generate(cfg).replay.equals(d.replay)
+
+
+def test_audit_by_segment_spends_the_same_budget_equally_on_every_segment():
+    from sentinel_core.sim.audit import AuditConfig, audit_outcomes
+
+    cfg = StreamConfig(seed=42)
+    d = generate(cfg)
+    _, imp, _ = inject(d, FaultSpec(kind="label_noise", segment="src_e"))
+    uni = audit_outcomes(imp, AuditConfig(fraction=0.1), cfg.seed, cfg.event_interval_s)
+    seg = audit_outcomes(
+        imp, AuditConfig(fraction=0.1, allocation="by_segment"), cfg.seed, cfg.event_interval_s
+    )
+    src = imp.set_index("prediction_id")["source"]
+    per_uni = src.loc[uni["prediction_id"]].value_counts()
+    per_seg = src.loc[seg["prediction_id"]].value_counts()
+    assert 0.08 < len(seg) / len(imp) < 0.12  # same budget
+    # uniform follows traffic (src_e is the smallest segment); by_segment gives each segment about 1/5
+    assert per_uni["src_e"] < 0.6 * per_uni["src_a"]
+    assert all(abs(c / len(seg) - 0.2) < 0.03 for c in per_seg)
+    # the default is unchanged: uniform draws the same rows as before the option existed
+    rng = np.random.default_rng(np.random.SeedSequence(cfg.seed, spawn_key=(1009,)))
+    assert uni["prediction_id"].tolist() == imp["prediction_id"][rng.random(len(imp)) < 0.1].tolist()

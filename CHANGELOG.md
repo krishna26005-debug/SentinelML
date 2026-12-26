@@ -27,6 +27,16 @@
     label noise and a concept change are no longer tied when an audit exists;
   - SDK `log_outcome(..., source="audit")`; simulation lab "Audited outcomes (%)"; `scripts/bench.py
     --audit-fraction`; a simulated audit in `sentinel_core.sim.audit`.
+- Audit coverage for small segments (no monitoring policy change; still `monitor-v3`):
+  - the project overview shows **Audit coverage**: segments with too few audited outcomes for the
+    label-disagreement rule, and how much larger their audit would need to be
+    (`sentinel_core.monitoring.audit_coverage`);
+  - the simulated audit can be split equally by segment (`AuditConfig.allocation="by_segment"`,
+    `scripts/bench.py --audit-allocation by_segment`); `scripts/bench.py --segment` moves every fault to one segment;
+  - held out (seeds 300-309, label noise on `src_e`): diagnosed in 1/10 runs with a uniform 10% audit and 9/10 with
+    the same budget split by segment, with no extra false alerts; on `src_c`, 10/10 either way;
+  - tried and not adopted: reading small segments over a longer window (alerts too late for the diagnosis, and
+    reopened after the fault).
 - Monitoring policy `monitor-v2` (`configs/monitoring/monitor-v2.json`; `monitor-v1.json` kept):
   - `label_shift`: the labelled positive rate leaves the reference rate (disjoint Wilson intervals at z = 3.29 and a
     ratio of at least 1.25), overall and per segment;
