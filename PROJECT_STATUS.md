@@ -91,11 +91,16 @@ Latency, medians on this laptop:
 - **Pause acknowledgement.** On the Compose stack, `demo_flow` once saw 50 post-activation predictions scored by p1. A replay step was in flight when the pause was requested and committed after the client read the clock. Those rows were genuinely scored before activation, so the data was correct, but clients could not tell when a pause had taken effect. The worker now sets `progress.phase = "paused"` when it observes the pause, and `demo_flow` waits for it. Rerun: all checks pass.
 
 ## Known limitations / notes
-- Detection gaps:
-  - **prevalence_change** and **delayed_outcomes**: no alert in any of the 5 runs each.
-  - **missing_values**: always abstains from a diagnosis.
-  - **label_noise**: misdiagnosed every time.
-- If the investigator or policy is tuned for these, evaluate on new seeds (for example 100–109) rather than only 42–46.
+- Detection and diagnosis gaps (current policy `monitor-v3`; updated 2026-12-30, full table in `HANDOFF.md`):
+  - **label_noise**: detected, but without an outcome audit the investigator abstains (0/5, 0/10 holdout). With a
+    simulated 10% audit it is named 5/5 and 10/10. On a small segment (`src_e`, 11% of traffic) it needs the audit
+    split by segment: 9/10, versus 1/10 with a uniform audit. The audit has only been simulated.
+  - **prevalence_change**: 5/5, and 9/10 on holdout seeds 100–109 (seed 103 raised no alarm).
+  - **unit_scale**: holdout seeds 105 and 109 got "fix upstream" with no repair (hypothesis only plausible).
+  - Earlier gaps now closed: under monitor-v1, prevalence_change and delayed_outcomes were detected 0/5, and
+    missing_values always abstained. Now all three are detected and diagnosed 5/5 and 10/10 (prevalence_change 9/10).
+- Policies were tuned on seed 42. Check any new change on seeds it was not tuned on (100–109, 200–209, 300–309 have
+  been used as holdouts).
 - Periodic retraining (every 2,000 events, last 3,000 labelled rows) never beat leaving the model alone on the forward rows in this simulator.
 - SentinelML raises one alert per condition. Its alert-level duplicates are high (unit_scale 8.4 per run); at incident level they are 0.
 - Benchmarks page: on wide tables the diagnosis, ΔAP and recovery columns are off-screen at 1440 px (the table scrolls). Consider a narrower default column set.
