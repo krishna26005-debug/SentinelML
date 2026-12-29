@@ -201,8 +201,15 @@ function KpiStrip({ items }: { items: StripItem[] }) {
         items.length > 4 ? "md:grid-cols-5" : "md:grid-cols-4",
       )}
     >
-      {items.map((s) => (
-        <div key={s.key} className="flex flex-col gap-0.5 bg-panel px-4 py-3">
+      {items.map((s, i) => (
+        <div
+          key={s.key}
+          className={cx(
+            "flex flex-col gap-0.5 bg-panel px-4 py-3",
+            // an odd last item fills its row on the two-column (narrow) layout
+            items.length % 2 === 1 && i === items.length - 1 && "col-span-2 md:col-span-1",
+          )}
+        >
           <dt className="flex items-center gap-1.5 text-xs text-fg-3">
             <span
               aria-hidden

@@ -593,12 +593,17 @@ def overview(
                 value=float(len(segs) - len(short)),
                 display=f"{len(segs) - len(short)}/{len(segs)}",
                 unit="segments",
-                denominator=f"segments with ≥{audit['min_n']} audited outcomes",
+                # the advice goes first: the strip truncates the second half of its subtitle
+                denominator=(
+                    f"{first['segment']}: {first['n']} of {audit['min_n']} needed"
+                    if first
+                    else f"each has ≥{audit['min_n']} audited outcomes"
+                ),
                 comparison=(
-                    f"{first['segment']}: {first['n']}; audit about {first['factor']:.1f}× as many"
+                    f"audit about {first['factor']:.1f}× as many {first['segment']}"
                     if first and first["factor"]
                     else (
-                        f"{first['segment']}: no audited outcomes" if first else "all segments can be checked"
+                        f"no audited {first['segment']} outcomes" if first else "all segments can be checked"
                     )
                 ),
                 status="warn" if short else "ok",

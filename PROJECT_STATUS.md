@@ -431,9 +431,22 @@ runs identical to `bench-20261223T195649Z-standard-audit10` except `timings`, wi
 
 **Checks.**
 - `dev.py check`: 7/7, with pytest 134 passed (374 s, test DB set) and Vitest 14.
-- Not run: Playwright, and a browser look at the 5-column strip. The strip change is a class switch, checked by
-  eslint and tsc only.
-- Uncommitted.
+- Committed as `a70d3b7`; CI passed (5/5).
+
+**Browser check (2026-12-29).** Playwright against `dev.py up`: 7/7 (3.9 min). The screen tests use the
+`unit_fault` demo project, which has no audit. So the strip was also screenshotted on project 13 (lab run 6: 10%
+audit, label noise on src_e) at 1440 and 390 px. The API returned "4/5, src_e: 17", factor 2.2 (37.2 / 17). Two
+problems were found and fixed (uncommitted):
+- At 1440 the advice was cut off. The subtitle now starts with it: "src_e: 17 of 30 needed · audit about 2.2× as
+  many src_e".
+- At 390, five items in two columns left an empty cell. An odd last item now spans the row.
+
+After the fix:
+- Screenshots re-checked.
+- API audit tests: 4 passed.
+- Playwright: 7/7 (6.1 min). An earlier rerun hung after 1/7 while the laptop slept; it was stopped and rerun.
+
+The dev stack is stopped, with 0 SentinelML processes left; dev Postgres is still running.
 
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
