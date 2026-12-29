@@ -139,11 +139,14 @@ Recompute passed on both.
   `actions/setup-python` has no Python 3.9 build for it. The job now installs 3.9 with uv, and every run since has
   passed. `actions/checkout@v4` and `setup-python@v5` still target the deprecated Node.js 20; that is a warning only,
   and the runner forces Node 24.
-- The demo's numbers moved since session 5. Forward ΔAP was +0.243 [0.191, 0.282] with frozen hash
-  `a213aa134cac4178`; it is now +0.229 [0.18, 0.283] with `9cc2f86f68b21c1c`. Every check still passes.
-  - Between the two runs, the monitoring policy changed twice (v2, v3), NumPy was pinned, and the images now
-    resolve scikit-learn 1.10.0 and SciPy 1.18.1 (Python 3.12).
-  - Which of these moved it was not isolated.
+- `scripts/demo_flow.py` does not give the same numbers on every run, although every check passes each time.
+  - The replay keeps running while the script asks it to pause, so the pause, and therefore the data the
+    evaluation uses, lands at a different event time from run to run.
+  - Two runs on the same images an hour apart (2026-12-29):
+    - Compose rehearsal: paused at Jan 07 02:00; unit ×92; forward ΔAP +0.229 [0.18, 0.283];
+    - showcase seed: paused at Jan 07 04:30; unit ×99; forward ΔAP +0.243 [0.191, 0.282].
+  - The showcase seed's values match session 5. An earlier version of this file blamed library and policy
+    changes; that was wrong.
 - CI's `compose-build` job builds the images but does not start them; the full stack runs only locally.
 - NumPy is capped below 2.5 (`packages/core/pyproject.toml`). With pandas 2.3.3, NumPy 2.5 warns inside pandas' own
   `Timedelta` constructor that a "generic" unit will become an error (333 warnings in a Linux test run). Lift the cap
@@ -166,7 +169,8 @@ Recompute passed on both.
 - **Needs the owner:**
   - release assets or tags;
   - any package publishing;
-  - any public deployment (showcase mode).
+  - any public deployment. The showcase stack is ready and rehearsed locally (`docs/showcase.md`); it needs a
+    server and a domain.
 
 ## Commands
 bash (Git Bash on Windows uses `.venv/Scripts/`; macOS/Linux use `.venv/bin/`):

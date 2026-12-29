@@ -212,3 +212,39 @@ def test_oversized_body_is_refused_before_parsing(client: Any, make_project: Any
         headers={"content-type": "application/json"},
     )
     assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
+
+
+def test_showcase_refuses_every_write_route_in_the_schema(client: Any, mode: Any) -> None:
+    """Every state-changing route the API publishes is refused in showcase mode, before its own checks run (an
+    empty body would otherwise get 422). A route added later is covered without editing this test."""
+    import re
+
+    from sentinel_api.main import app
+    from sentinel_api.security import SHOWCASE_ALLOWED_WRITES
+
+    mode("showcase")
+    writes = [
+        (m, re.sub(r"\{[^}]+\}", "1", p))
+        for p, ops in app.openapi()["paths"].items()
+        for m in ops
+        if m not in ("get", "head", "options") and p not in SHOWCASE_ALLOWED_WRITES
+    ]
+    assert len(writes) >= 20  # the schema lists the write routes; an empty list would make this test vacuous
+    for method, path in writes:
+        r = client.request(method.upper(), path, json={})
+        assert r.status_code == 403, (method, path, r.status_code, r.text)
+        assert r.json()["error"]["code"] == "read_only_showcase", (method, path)
+    # the one allowed write validates a lab form and stores nothing
+    assert client.post("/v1/runs/preview", json={"scenario": "unit_fault", "seed": 1}).status_code == 200
+
+
+def test_settings_refuse_the_placeholder_secret_outside_local_mode() -> None:
+    from pydantic import ValidationError
+    from sentinel_api.settings import DEFAULT_SECRET, Settings
+
+    assert Settings(mode="local", secret_key=DEFAULT_SECRET).mode == "local"
+    for m in ("private", "showcase"):
+        for bad in (DEFAULT_SECRET, "short"):
+            with pytest.raises(ValidationError, match="SENTINEL_SECRET_KEY"):
+                Settings(mode=m, secret_key=bad)
+        assert Settings(mode=m, secret_key="x" * 32).mode == m

@@ -27,6 +27,16 @@
     label noise and a concept change are no longer tied when an audit exists;
   - SDK `log_outcome(..., source="audit")`; simulation lab "Audited outcomes (%)"; `scripts/bench.py
     --audit-fraction`; a simulated audit in `sentinel_core.sim.audit`.
+- Read-only public showcase, prepared and rehearsed locally, not deployed (`docs/showcase.md`):
+  - `infra/docker-compose.showcase.yml`: only Caddy (`infra/Caddyfile`, automatic HTTPS, security headers)
+    publishes ports, and it binds to loopback unless `SHOWCASE_BIND` is set. No worker runs in public mode;
+  - `scripts/showcase_seed.py` generates the data through the API before anything is published;
+    `.env.showcase.example` lists the settings;
+  - in showcase mode, a middleware refuses every non-GET request except the lab preview. A new test covers every
+    write route in the schema;
+  - the API refuses to start in `private` or `showcase` mode with the placeholder secret key, or with one shorter
+    than 32 characters;
+  - the web header no longer reports the absent worker as down in showcase mode.
 - Audit coverage for small segments (no monitoring policy change; still `monitor-v3`):
   - the project overview shows **Audit coverage**: segments with too few audited outcomes for the
     label-disagreement rule, and how much larger their audit would need to be

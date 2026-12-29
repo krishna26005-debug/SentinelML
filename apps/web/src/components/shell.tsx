@@ -161,7 +161,10 @@ function Freshness() {
   const projects = useProjects();
   const p = projects.data?.find((x) => x.id === pid);
   const status = useQuery({ queryKey: ["status"], queryFn: () => api<Status>("/v1/status"), refetchInterval: 10_000 });
-  const down = status.data?.services.filter((s) => s.status !== "ok") ?? [];
+  const me = useMe();
+  // a read-only showcase runs no worker on purpose: nothing can be queued, so its absence is not a fault
+  const down =
+    status.data?.services.filter((s) => s.status !== "ok" && !(me.data?.mode === "showcase" && s.name === "worker")) ?? [];
   return (
     <div className="hidden items-center gap-2 text-xs text-fg-3 xl:flex">
       {status.isError ? (

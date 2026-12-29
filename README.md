@@ -57,7 +57,8 @@ python scripts/fetch_uci_electricity.py && python examples/uci_electricity.py --
 
 Settings are environment variables; see [.env.example](.env.example). The default mode, `local`, has no sign-in
 and must stay on loopback. Use `private` mode for sign-in and roles, and `showcase` for a read-only public demo
-([SECURITY.md](SECURITY.md)).
+([SECURITY.md](SECURITY.md)). [docs/showcase.md](docs/showcase.md) describes a ready-made showcase stack with HTTPS.
+It has been rehearsed locally, not deployed.
 
 ## Measured results
 Monitoring policy `monitor-v2` (`monitor-v3` without an audit gives identical results), generated data, one Windows laptop. Two suites, 0 failed runs, recompute check passed

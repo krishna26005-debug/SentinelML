@@ -487,11 +487,48 @@ The dev stack is stopped, with 0 SentinelML processes left; dev Postgres is stil
     0.989; a stale approval got 409; audit trail: rollback, approve.
 - **Playwright against the Compose web container** (`SENTINEL_WEB_URL=http://127.0.0.1:13000`): 7/7 (2.6 min).
 - **Changed since session 5:** forward ΔAP +0.243 [0.191, 0.282] and hash `a213aa134cac4178` then; the numbers
-  above now.
-  - Changed in between: monitor-v2, monitor-v3, the NumPy cap, and scikit-learn 1.10.0 / SciPy 1.18.1 in the
-    Python 3.12 images (local venv: 3.11, 1.9.1 / 1.17.1).
-  - The cause was not isolated.
+  above now. **Correction (later the same day):** this comes from timing, not from library or policy changes.
+  - The showcase seed ran the same images an hour later and paused at Jan 07 04:30 instead of 02:00.
+  - It measured ×99 and forward ΔAP +0.243 [0.191, 0.282], matching session 5.
+  - The replay keeps running while `demo_flow` asks it to pause, so the evaluation data differs from run to run.
 - **State.** The stack is stopped, not removed. Dev Postgres is untouched.
+
+## Session 13 (2026-12-29, verified): public showcase prepared, not deployed
+The owner chose "prepare only, no deploy". No hosting account, server or domain is involved.
+- **Files.** `infra/docker-compose.showcase.yml` (project `sentinelml-showcase`), `infra/Caddyfile` (Caddy 2.11.9,
+  pinned by digest), `.env.showcase.example` (an exception in `.gitignore`; `.env.showcase` stays ignored),
+  `scripts/showcase_seed.py`, `docs/showcase.md`.
+- **Hardening.**
+  - `security.check_showcase`: a middleware that refuses every non-GET request in showcase mode except
+    `/v1/runs/preview`.
+  - `Settings` refuses `private` or `showcase` mode with the placeholder secret key, or one shorter than 32
+    characters.
+  - The web header ignores the absent worker in showcase mode.
+- **Tests.**
+  - `test_showcase_refuses_every_write_route_in_the_schema` covers all 21 write routes from the OpenAPI schema
+    except the preview. With the middleware call removed, it failed on the first route (422 instead of 403).
+  - `test_settings_refuse_the_placeholder_secret_outside_local_mode`.
+  - Access tests: 10 passed.
+- **Local rehearsal** (random secrets in a scratch file; `SHOWCASE_SITE=http://localhost, http://127.0.0.1`; Caddy
+  on 127.0.0.1:18080):
+  - The seed ran with the API in local mode and nothing published: `demo_flow` passed every check, and the
+    audited replay finished (project 2).
+  - After publishing: API mode showcase; only Caddy publishes ports; worker stopped (0 restarts).
+  - Through the proxy:
+    - 7 write routes returned 403 `read_only_showcase`: create run, reset, delete data, monitor, approve,
+      rollback, login;
+    - the preview returned 200;
+    - all five security headers were present, and `Server` was removed;
+    - Playwright 7/7 (4.2 min).
+  - Chrome resolves `localhost` to ::1 while Docker binds IPv4, so the rehearsal also serves 127.0.0.1.
+  - Docker Desktop stopped once during the rehearsal (not by us). It was restarted, and the containers came back
+    by their restart policy.
+- **Not exercised:** HTTPS and certificate issuance (no domain). Not covered: rate limiting, monitoring and
+  backups of a showcase server.
+- **Correction:** `demo_flow`'s numbers vary from run to run because of when the pause lands (see session 12),
+  not because of library or policy changes.
+- **Checks:** `dev.py check` 7/7, pytest 137 passed, Vitest 14. The showcase stack is stopped, not removed
+  (project `sentinelml-showcase`, rehearsal data only). Uncommitted.
 
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.

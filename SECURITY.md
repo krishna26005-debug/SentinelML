@@ -13,8 +13,14 @@ aim to acknowledge reports within a week.
   - signed HttpOnly SameSite=Lax session cookies;
   - an `Origin` check on browser mutations;
   - API keys `sk_<prefix>_<secret>` stored only as SHA-256 hashes, scoped to a workspace and optionally to a project.
-  Set a strong `SENTINEL_SECRET_KEY` and serve it over HTTPS behind a reverse proxy.
-- **showcase** mode is read-only: every mutation is refused with 403.
+  Set a strong `SENTINEL_SECRET_KEY` and serve it over HTTPS behind a reverse proxy. The API refuses to start in
+  `private` or `showcase` mode with the placeholder key, or with any key shorter than 32 characters.
+- **showcase** mode is read-only: every mutation is refused with 403 `read_only_showcase`.
+  - Two layers enforce this: role checks in the routes, and a middleware that refuses every non-GET request
+    first.
+  - The only exception is the lab's form preview, which stores nothing.
+  - A test covers every write route in the API schema.
+  - Deployment: [docs/showcase.md](docs/showcase.md).
 
 ## Handling of data
 - Model registration accepts metadata only (an external model sends its scores with each prediction). Pipelines

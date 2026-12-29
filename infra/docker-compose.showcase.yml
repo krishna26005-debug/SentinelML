@@ -1,0 +1,116 @@
+# SentinelML public read-only showcase. Guide: docs/showcase.md.
+#
+# Only Caddy publishes ports (80/443). The API runs in showcase mode: every write is refused, except the lab's
+# form preview, which stores nothing. Data is generated once, by the seed step, through the same API and worker
+# as any user data, while nothing is published.
+#
+#   1. seed:    docker compose -f infra/docker-compose.showcase.yml --env-file .env.showcase --profile seed up -d --build db migrate api worker
+#               docker compose -f infra/docker-compose.showcase.yml --env-file .env.showcase --profile seed run --rm seed
+#   2. publish: docker compose -f infra/docker-compose.showcase.yml --env-file .env.showcase --profile seed stop worker
+#               docker compose -f infra/docker-compose.showcase.yml --env-file .env.showcase up -d --build
+name: sentinelml-showcase
+
+x-app-env: &app-env
+  SENTINEL_DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/sentinel
+  # showcase by default; the seed step sets SHOWCASE_API_MODE=local while no port is published
+  SENTINEL_MODE: ${SHOWCASE_API_MODE:-showcase}
+  SENTINEL_SECRET_KEY: ${SENTINEL_SECRET_KEY:?set SENTINEL_SECRET_KEY to 32+ random characters}
+  SENTINEL_ARTIFACT_DIR: /data/artifacts
+  SENTINEL_RESULTS_DIR: /app/results
+  SENTINEL_ALLOWED_ORIGINS: ${SHOWCASE_ORIGIN:?set SHOWCASE_ORIGIN, e.g. https://demo.example.org}
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: sentinel
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["alembic", "-c", "services/api/alembic.ini", "upgrade", "head"]
+    environment: *app-env
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["uvicorn", "sentinel_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+      # benchmark suites shown on /benchmarks; copy the ones to publish into this folder
+      - ${SHOWCASE_RESULTS_DIR:-../results}:/app/results:ro
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/ready').status==200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Seed only: replays the demo scenarios. Stopped before publishing; showcase mode needs no worker.
+  worker:
+    profiles: ["seed"]
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["sentinel-worker"]
+    environment: *app-env
+    volumes:
+      - artifacts:/data/artifacts
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # Seed only: runs scripts/showcase_seed.py against the API over the internal network.
+  seed:
+    profiles: ["seed"]
+    build: { context: .., dockerfile: infra/python.Dockerfile }
+    command: ["python", "/seed/showcase_seed.py", "--api", "http://api:8000"]
+    volumes:
+      - ../scripts:/seed:ro
+    depends_on:
+      api: { condition: service_healthy }
+    restart: "no"
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/web.Dockerfile
+      args: { SENTINEL_API_INTERNAL_URL: "http://api:8000" }
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      SHOWCASE_SITE: ${SHOWCASE_SITE:?set SHOWCASE_SITE, e.g. demo.example.org}
+    ports:
+      # SHOWCASE_BIND defaults to loopback so a rehearsal is never public by accident; set 0.0.0.0 on the server
+      - "${SHOWCASE_BIND:-127.0.0.1}:${SHOWCASE_HTTP_PORT:-80}:80"
+      - "${SHOWCASE_BIND:-127.0.0.1}:${SHOWCASE_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  artifacts:
+  caddy_data:
+  caddy_config:

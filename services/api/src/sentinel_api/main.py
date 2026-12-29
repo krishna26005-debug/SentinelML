@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sentinel_api import __version__
 from sentinel_api.errors import ApiError, api_error_handler, http_handler, validation_handler
 from sentinel_api.routes import admin, incidents, projects, runs, system
-from sentinel_api.security import check_origin
+from sentinel_api.security import check_origin, check_showcase
 from sentinel_api.settings import get_settings
 
 log = logging.getLogger("sentinel.api")
@@ -106,6 +106,7 @@ async def request_context(request: Request, call_next: Any) -> Any:
                 headers={"x-request-id": rid},
             )
         check_origin(request)
+        check_showcase(request)
         response = await call_next(request)
     except ApiError as e:
         response = JSONResponse(

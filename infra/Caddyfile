@@ -1,0 +1,24 @@
+# Public entry point for the read-only showcase (infra/docker-compose.showcase.yml).
+# SHOWCASE_SITE is the site address: a domain name (e.g. demo.example.org) gets an automatic HTTPS certificate;
+# "http://localhost" serves plain HTTP for a local rehearsal.
+{$SHOWCASE_SITE} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Only the web app is exposed. It reaches the API over the internal network (its /api/* rewrite);
+	# the API, database and worker publish no port.
+	reverse_proxy web:3000
+
+	log {
+		output stdout
+		format console
+	}
+}

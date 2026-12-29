@@ -28,6 +28,7 @@ evidence/recordings/*.webm
 .env
 .env.*
 !.env.example
+!.env.showcase.example
 
 # web test output
 apps/web/test-results/

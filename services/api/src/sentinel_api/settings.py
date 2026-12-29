@@ -4,9 +4,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+DEFAULT_SECRET = "change-me-local-only"
 
 
 class Settings(BaseSettings):
@@ -19,7 +21,7 @@ class Settings(BaseSettings):
     # private: login required, roles enforced server-side.
     # showcase: public read-only; every mutation (including job submission) is refused server-side.
     mode: Literal["local", "private", "showcase"] = "local"
-    secret_key: str = "change-me-local-only"
+    secret_key: str = DEFAULT_SECRET
     artifact_dir: Path = REPO_ROOT / "data" / "artifacts"
     results_dir: Path = REPO_ROOT / "results"
     configs_dir: Path = REPO_ROOT / "configs"
@@ -35,6 +37,15 @@ class Settings(BaseSettings):
     local_llm_url: str = ""  # optional Ollama-compatible endpoint; empty = disabled
     local_llm_model: str = "llama3.2:3b"
     audit_retention_days: int = 365
+
+    @model_validator(mode="after")
+    def _real_secret_outside_local(self) -> Settings:
+        # private and showcase servers are reachable by others: the placeholder key would let anyone forge sessions
+        if self.mode != "local" and (self.secret_key == DEFAULT_SECRET or len(self.secret_key) < 32):
+            raise ValueError(
+                f"SENTINEL_SECRET_KEY must be set to a random value of at least 32 characters in {self.mode} mode"
+            )
+        return self
 
     @property
     def origins(self) -> list[str]:

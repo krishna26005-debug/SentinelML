@@ -154,6 +154,23 @@ def current_principal(request: Request, db: Session = Depends(get_db)) -> Princi
     return Principal(actor=user.email, user_id=uid, roles=roles, via="session")
 
 
+# Writes a showcase server still accepts: they validate input and store nothing.
+SHOWCASE_ALLOWED_WRITES = frozenset({"/v1/runs/preview"})
+
+
+def check_showcase(request: Request) -> None:
+    """In showcase mode refuse every state-changing request before any route runs.
+
+    Routes also check roles (anonymous visitors are viewers); this is the second layer, so a route that forgets
+    its role check is still read-only on a public server."""
+    if get_settings().mode != "showcase" or request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    if request.url.path not in SHOWCASE_ALLOWED_WRITES:
+        raise ApiError(
+            403, "read_only_showcase", "This is a public read-only showcase; mutations are disabled."
+        )
+
+
 def check_origin(request: Request) -> None:
     """Reject cross-origin browser mutations (state-changing requests carrying an Origin)."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
