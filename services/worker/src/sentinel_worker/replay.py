@@ -89,9 +89,10 @@ def build_world(run: ExperimentRun) -> World:
     control, impaired, truth = inject(data, spec)
     events = detector_view(impaired)
     labels = impaired[["prediction_id", "label", "label_time"]].assign(source="primary")
-    audit = audit_outcomes(
-        impaired, AuditConfig(fraction=cfg.get("audit_fraction", 0.0)), stream.seed, stream.event_interval_s
+    audit_cfg = AuditConfig(
+        fraction=cfg.get("audit_fraction", 0.0), allocation=cfg.get("audit_allocation", "uniform")
     )
+    audit = audit_outcomes(impaired, audit_cfg, stream.seed, stream.event_interval_s)
     if len(audit):
         audit = audit.rename(columns={"arrived_at": "label_time"}).assign(source="audit")
         labels = pd.concat([labels, audit], ignore_index=True)

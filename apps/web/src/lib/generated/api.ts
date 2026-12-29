@@ -1652,6 +1652,12 @@ export interface components {
              * @default 0
              */
             audit_fraction: number;
+            /**
+             * Audit Allocation
+             * @default uniform
+             * @enum {string}
+             */
+            audit_allocation: "uniform" | "by_segment";
         };
         /** RunOut */
         RunOut: {

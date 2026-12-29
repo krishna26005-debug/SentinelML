@@ -32,7 +32,8 @@
     label-disagreement rule, and how much larger their audit would need to be
     (`sentinel_core.monitoring.audit_coverage`);
   - the simulated audit can be split equally by segment (`AuditConfig.allocation="by_segment"`,
-    `scripts/bench.py --audit-allocation by_segment`); `scripts/bench.py --segment` moves every fault to one segment;
+    `scripts/bench.py --audit-allocation by_segment`, and the simulation lab's "Audit sampling" field, sent as
+    `audit_allocation` on `POST /v1/runs`); `scripts/bench.py --segment` moves every fault to one segment;
   - held out (seeds 300-309, label noise on `src_e`): diagnosed in 1/10 runs with a uniform 10% audit and 9/10 with
     the same budget split by segment, with no extra false alerts; on `src_c`, 10/10 either way;
   - tried and not adopted: reading small segments over a longer window (alerts too late for the diagnosis, and

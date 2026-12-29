@@ -156,3 +156,32 @@ def test_replay_sends_audit_outcomes_only_when_asked() -> None:
     prim = w1.labels[w1.labels["source"] == "primary"].drop(columns="source").reset_index(drop=True)
     assert prim.equals(w0.labels.drop(columns="source").reset_index(drop=True))
     assert 0.08 < (w1.labels["source"] == "audit").sum() / len(prim) < 0.12
+
+
+def test_replay_can_split_the_audit_equally_by_source() -> None:
+    from sentinel_api.models import ExperimentRun
+    from sentinel_api.services.scenarios import RunConfig
+    from sentinel_worker.replay import _worlds, build_world
+
+    uni = RunConfig(scenario="label_noise", n_replay=6000, audit_fraction=0.1)
+    seg = RunConfig(scenario="label_noise", n_replay=6000, audit_fraction=0.1, audit_allocation="by_segment")
+    # the default is not recorded, so uniform runs keep the hash they had before the option existed
+    assert "audit_allocation" not in uni.resolved() and seg.resolved()["audit_allocation"] == "by_segment"
+    assert (
+        "audit_allocation" not in RunConfig(scenario="label_noise", audit_allocation="by_segment").resolved()
+    )
+    try:
+        w = {r: build_world(ExperimentRun(id=r, config=c.resolved())) for r, c in ((-903, uni), (-904, seg))}
+    finally:
+        _worlds.pop(-903, None)
+        _worlds.pop(-904, None)
+
+    def per_source(world: object) -> dict[str, int]:
+        lab, ev = world.labels, world.events  # type: ignore[attr-defined]
+        aud = lab[lab["source"] == "audit"].merge(ev[["prediction_id", "source"]], on="prediction_id")
+        return aud["source_y"].value_counts().to_dict()  # type: ignore[no-any-return]
+
+    u, s = per_source(w[-903]), per_source(w[-904])
+    assert u["src_e"] < 0.6 * u["src_a"]  # in proportion to traffic: src_e is the smallest source
+    total = sum(s.values())
+    assert 0.08 < total / 6000 < 0.12 and all(abs(c / total - 0.2) < 0.04 for c in s.values())

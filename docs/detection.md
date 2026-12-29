@@ -90,7 +90,8 @@ below that for a whole incident, and its label problems are then never flagged.
   advice for whoever runs the audit, not an alert. Segments with no audited pair at all are not listed.
 - **What to do about it.** Sample the audit by segment rather than in proportion to traffic: the same budget split
   equally over segments gives each about 2,250 x (0.10 / 5) = 45 pairs per window here. The simulator offers this
-  as `AuditConfig(allocation="by_segment")` and `scripts/bench.py --audit-allocation by_segment`. Held out (seeds
+  as `AuditConfig(allocation="by_segment")`, `scripts/bench.py --audit-allocation by_segment` and the lab's
+  "Audit sampling: equal per source". Held out (seeds
   300-309, label noise on `src_e`), this took the diagnosis from 1/10 runs to 9/10, with no extra false alerts.
   On `src_c`, which gets slightly less audit this way, it stayed at 10/10.
 - **What did not work.** Reading small segments over a longer window (monitor-v4 draft, not adopted). On held-out

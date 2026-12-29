@@ -4685,6 +4685,15 @@
       "minimum": 0.0,
       "title": "Audit Fraction",
       "default": 0.0
+     },
+     "audit_allocation": {
+      "type": "string",
+      "enum": [
+       "uniform",
+       "by_segment"
+      ],
+      "title": "Audit Allocation",
+      "default": "uniform"
      }
     },
     "type": "object",

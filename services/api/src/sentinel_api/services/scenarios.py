@@ -99,6 +99,8 @@ class RunConfig(BaseModel):
     ramp_events: int = Field(0, ge=0)
     # share of predictions that also get an independent audit outcome (0 = no audit); see sentinel_core.sim.audit
     audit_fraction: float = Field(0.0, ge=0.0, le=1.0)
+    # how the audit sample is drawn: in proportion to traffic, or the same budget split equally by source
+    audit_allocation: Literal["uniform", "by_segment"] = "uniform"
 
     @model_validator(mode="after")
     def _check(self) -> RunConfig:
@@ -125,6 +127,11 @@ class RunConfig(BaseModel):
             "ramp_events": self.ramp_events,
             # only when used, so configurations without an audit keep their hash
             **({"audit_fraction": self.audit_fraction} if self.audit_fraction > 0 else {}),
+            **(
+                {"audit_allocation": self.audit_allocation}
+                if self.audit_fraction > 0 and self.audit_allocation != "uniform"
+                else {}
+            ),
         }
 
     def config_hash(self) -> str:

@@ -448,13 +448,36 @@ After the fix:
 
 The dev stack is stopped, with 0 SentinelML processes left; dev Postgres is still running.
 
+## Session 11c (2026-12-29, verified): by-segment audit split in the simulation lab
+- **API.** `RunConfig.audit_allocation` (`uniform` | `by_segment`, default `uniform`). `resolved()` records it only
+  when an audit is on and the split is not uniform, so earlier runs keep their config hash (run 6's stored config
+  has no such key). `apps/web/openapi.json` and the generated types were regenerated; the only change is this
+  field.
+- **Worker.** `build_world` passes it to `AuditConfig`.
+- **Web.** The lab has an "Audit sampling" select (in proportion to traffic / equal per source), disabled while the
+  audit share is 0. Re-runs carry the setting over.
+- **Test.** `test_replay_can_split_the_audit_equally_by_source`: the hash rule holds; a uniform audit follows
+  traffic; by_segment keeps the budget and gives each source about 1/5. API audit tests: 5 passed.
+- **Full product path, lab run 7** (project 14): label_noise preset (src_e), seed 42, 12,000 events, 10% audit,
+  equal per source.
+  - Detected (first alert `performance:recall:src_e`, 1,500 events), 0 false alerts.
+  - Diagnosis **label_quality**, segment src_e, action fix_upstream.
+  - Overview: Audit coverage 5/5.
+  - Lab run 6 (identical, uniform audit) abstained, with Audit coverage 4/5 (src_e 17 of 30).
+- **Dev server.** Once, the lab page failed to compile with os error 32: a file in `node_modules` was locked by
+  another process (likely OneDrive or antivirus). Restarting `dev.py up` fixed it.
+- **Checks.**
+  - Lab form screenshotted at 1440 px.
+  - Playwright 7/7 (4.1 min).
+  - `dev.py check` 7/7: pytest 135 passed, Vitest 14.
+  - Dev stack stopped, with 0 SentinelML processes left.
+  - Uncommitted.
+
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
    - publishing release assets or packages;
    - any public deployment;
-   - whether to add the by-segment audit split to the simulation lab (the offline benchmark has it; the lab
-     preset on src_e still uses a uniform audit).
 
 ## How to resume
 ```bash

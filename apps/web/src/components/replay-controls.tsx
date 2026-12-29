@@ -28,7 +28,7 @@ export function ReplayControls({ runId }: { runId: number }) {
       const c = run!.config as Record<string, unknown>;
       return api<Run>("/v1/runs", {
         method: "POST",
-        json: { scenario: run!.scenario, seed: run!.seed, onset_event: c.onset_event, duration_events: c.duration_events, severity: c.severity, segment: c.segment ?? null, label_lag_events: c.label_lag_events, n_replay: c.n_replay, audit_fraction: c.audit_fraction ?? 0, speed: run!.speed },
+        json: { scenario: run!.scenario, seed: run!.seed, onset_event: c.onset_event, duration_events: c.duration_events, severity: c.severity, segment: c.segment ?? null, label_lag_events: c.label_lag_events, n_replay: c.n_replay, audit_fraction: c.audit_fraction ?? 0, audit_allocation: c.audit_allocation ?? "uniform", speed: run!.speed },
       });
     },
     onSuccess: (r) => router.push(`/lab?run=${r.id}`),

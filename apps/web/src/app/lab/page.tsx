@@ -39,7 +39,7 @@ export default function LabPage() {
   const router = useRouter();
   const scen = useQuery({ queryKey: ["scenarios"], queryFn: () => api<Scenario[]>("/v1/scenarios"), staleTime: Infinity });
   const runs = useQuery({ queryKey: ["runs"], queryFn: () => api<Run[]>("/v1/runs"), refetchInterval: 4000 });
-  const [form, setForm] = useState({ scenario: "unit_fault", seed: 42, onset_event: "", duration_events: "", severity: "", segment: "__preset__", label_lag_events: 500, n_replay: 12000, speed: 250, audit_pct: 0 });
+  const [form, setForm] = useState({ scenario: "unit_fault", seed: 42, onset_event: "", duration_events: "", severity: "", segment: "__preset__", label_lag_events: 500, n_replay: 12000, speed: 250, audit_pct: 0, audit_allocation: "uniform" });
   const body = {
     scenario: form.scenario,
     seed: Number(form.seed),
@@ -51,6 +51,7 @@ export default function LabPage() {
     n_replay: Number(form.n_replay),
     speed: Number(form.speed),
     audit_fraction: Number(form.audit_pct) / 100,
+    audit_allocation: form.audit_allocation,
   };
   const preview = useQuery({
     queryKey: ["preview", JSON.stringify(body)],
@@ -128,6 +129,12 @@ export default function LabPage() {
                 <Field label="Outcome lag (events)" htmlFor="lag"><input id="lag" type="number" min={0} max={5000} className={inputCls} value={form.label_lag_events} onChange={set("label_lag_events")} /></Field>
                 <Field label="Audited outcomes (%)" htmlFor="audit" hint="independent second labelling; 0 = none">
                   <input id="audit" type="number" min={0} max={100} step={1} className={inputCls} value={form.audit_pct} onChange={set("audit_pct")} />
+                </Field>
+                <Field label="Audit sampling" htmlFor="audit-alloc" hint="same budget; equal per source helps small sources">
+                  <select id="audit-alloc" className={inputCls} value={form.audit_allocation} onChange={set("audit_allocation")} disabled={Number(form.audit_pct) <= 0}>
+                    <option value="uniform">in proportion to traffic</option>
+                    <option value="by_segment">equal per source</option>
+                  </select>
                 </Field>
                 <Field label="Replay length (events)" htmlFor="n"><input id="n" type="number" min={2000} max={50000} step={1000} className={inputCls} value={form.n_replay} onChange={set("n_replay")} /></Field>
                 <Field label="Speed (events/s, 0 = max)" htmlFor="speed"><input id="speed" type="number" min={0} className={inputCls} value={form.speed} onChange={set("speed")} /></Field>
