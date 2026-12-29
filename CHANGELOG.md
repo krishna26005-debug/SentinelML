@@ -27,6 +27,8 @@
     label noise and a concept change are no longer tied when an audit exists;
   - SDK `log_outcome(..., source="audit")`; simulation lab "Audited outcomes (%)"; `scripts/bench.py
     --audit-fraction`; a simulated audit in `sentinel_core.sim.audit`.
+- Web: visual polish (ambient background, raised panels, home hero with workflow steps, metric cards with a
+  status edge); README screenshots in `docs/images/` from a local `demo_flow` run.
 - Read-only public showcase, prepared and rehearsed locally, not deployed (`docs/showcase.md`):
   - `infra/docker-compose.showcase.yml`: only Caddy (`infra/Caddyfile`, automatic HTTPS, security headers)
     publishes ports, and it binds to loopback unless `SHOWCASE_BIND` is set. No worker runs in public mode;

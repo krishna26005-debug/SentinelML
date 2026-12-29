@@ -208,7 +208,9 @@ Read `PROJECT_STATUS.md` first. It has the phase checklist, every verified resul
   - UCI projects 8, 9, 11 and 12;
   - project 10, a partial run that was aborted after records were dropped (ignore it);
   - lab run 6 (project 13, label noise on src_e, uniform 10% audit);
-  - lab run 7 (project 14, the same run with the audit split by segment).
+  - lab run 7 (project 14, the same run with the audit split by segment);
+  - demo run 8 (project 15, unit mismatch, seed 42), which `demo_flow` drove through evaluation, approval and
+    rollback on 2026-12-30. The README screenshots in `docs/images/` come from it.
 - The UCI download (about 970 MB) is in `data/external/`, which Git ignores.
 
 **Windows notes:**

@@ -532,6 +532,25 @@ The owner chose "prepare only, no deploy". No hosting account, server or domain 
 - **Cleanup:** removed the `sentinelml-showcase` and `sentinelml-rc` stacks (volumes and local images). Only the dev
   Postgres container remains.
 
+## Session 14 (2026-12-30, verified): visual polish and README screenshots
+- **Restyle** (`a778c3e`, web only; no data, API or statistics changed):
+  - ambient glow behind the content; panels get a top light and a soft shadow (`.ambient`, `.surface` in
+    `globals.css`);
+  - home: gradient headline, a five-step workflow line, icon tiles, whole-row project links. The row dot shows run
+    status only (running pulses, failed or cancelled warn, finished neutral), never model health;
+  - overview metric tiles are separate cards with a status-coloured top edge;
+  - accent bar on the active nav item; the Next dev badge moved bottom-right, clear of Collapse.
+  - Checks: eslint, tsc, Vitest 14, Playwright 7/7 including the axe scan (9.2 min). Dark, light and 390 px
+    screenshots reviewed.
+- **README screenshots** (`3cc68b8`): five PNGs in `docs/images/` (overview, incident, recovery, drift as of
+  Jan 7 12:00, home) at 1440×900, from `scripts/demo_flow.py` against the dev stack.
+  - That run passed every check: run 8, project 15, incident 14, evaluation 3. Frozen winner data_correction;
+    validation ΔAP +0.155 [0.087, 0.206]; forward ΔAP +0.229 [0.178, 0.286]; activate, rollback and stale-approval
+    checks OK. It paused at Jan 07 02:00 (×92), like the session 12 rehearsal.
+  - The Next dev badge was hidden with a style tag during capture; nothing else was edited.
+- **Hosting advice** (no action): the owner chose not to deploy for now.
+- **Local state:** dashboard stopped; dev Postgres running.
+
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:
