@@ -100,8 +100,10 @@ function Rail({ collapsed, onToggle, mobileOpen, onNavigate }: { collapsed: bool
                 const body = (
                   <span
                     className={cx(
-                      "flex h-8 items-center gap-2.5 rounded-md px-2 text-sm",
-                      active ? "bg-accent-weak text-fg" : "text-fg-2 hover:bg-panel-2 hover:text-fg",
+                      "relative flex h-8 items-center gap-2.5 rounded-md px-2 text-sm transition-colors duration-150",
+                      active
+                        ? "bg-accent-weak text-fg before:absolute before:top-1.5 before:bottom-1.5 before:-left-2 before:w-0.5 before:rounded-full before:bg-accent"
+                        : "text-fg-2 hover:bg-panel-2 hover:text-fg",
                       !href && "opacity-45",
                     )}
                   >
@@ -275,7 +277,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {mobileOpen && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenu={() => setMobileOpen(true)} onCommand={() => setCmd(true)} />
-        <main id="main" tabIndex={0} aria-label="Content" className="scroll-thin min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <main id="main" tabIndex={0} aria-label="Content" className="ambient scroll-thin min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           {children}
         </main>
       </div>

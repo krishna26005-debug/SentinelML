@@ -36,9 +36,9 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
     <button
       ref={ref}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap transition-[color,background-color,border-color,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
-        variant === "primary" && "border-transparent bg-accent text-[#0b0e13] hover:brightness-110",
+        variant === "primary" && "border-transparent bg-accent text-[#0b0e13] shadow-[0_4px_14px_-4px_var(--accent)] hover:brightness-110",
         variant === "secondary" && "border-line bg-panel-2 text-fg hover:border-line-strong",
         variant === "ghost" && "border-transparent bg-transparent text-fg-2 hover:bg-panel-2 hover:text-fg",
         variant === "danger" && "border-fail/40 bg-fail-weak text-fail hover:border-fail",
@@ -73,7 +73,7 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={cx("min-w-0 rounded-lg border border-line bg-panel", className)} aria-label={typeof title === "string" ? title : undefined}>
+    <section id={id} className={cx("surface min-w-0 rounded-lg border border-line", className)} aria-label={typeof title === "string" ? title : undefined}>
       {(title || actions) && (
         <header className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-4 py-2">
           <div className="min-w-0">

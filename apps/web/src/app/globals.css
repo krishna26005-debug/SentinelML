@@ -29,6 +29,11 @@
   --info: #7cb7ff;
   --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent);
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.45);
+  /* depth: a faint top light on panels and an ambient glow behind the page */
+  --panel-hi: rgb(255 255 255 / 0.035);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --glow-a: rgb(155 154 255 / 0.10);
+  --glow-b: rgb(77 215 198 / 0.06);
 }
 
 [data-theme="light"] {
@@ -54,6 +59,10 @@
   --ok-weak: rgb(23 121 74 / 0.1);
   --info: #1f63c7;
   --shadow-pop: 0 12px 32px rgb(15 23 42 / 0.14);
+  --panel-hi: rgb(255 255 255 / 0);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px -16px rgb(15 23 42 / 0.18);
+  --glow-a: rgb(84 81 214 / 0.07);
+  --glow-b: rgb(15 138 124 / 0.05);
 }
 
 @theme inline {
@@ -94,6 +103,39 @@ html,
 body {
   background: var(--canvas);
   color: var(--text);
+}
+
+/* ambient light behind the content column; purely decorative */
+.ambient {
+  background:
+    radial-gradient(900px 420px at 12% -8%, var(--glow-a), transparent 70%),
+    radial-gradient(700px 380px at 95% -10%, var(--glow-b), transparent 70%),
+    var(--canvas);
+}
+
+/* raised surface: panels and tiles */
+.surface {
+  background: linear-gradient(180deg, var(--panel-hi), transparent 120px), var(--panel);
+  box-shadow: var(--shadow-card);
+}
+
+/* accent-to-info gradient for headline emphasis */
+.text-gradient {
+  background: linear-gradient(90deg, var(--accent), var(--info) 60%, var(--control));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* tinted icon tile */
+.icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 body {

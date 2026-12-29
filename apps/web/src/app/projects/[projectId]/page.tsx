@@ -197,7 +197,7 @@ function KpiStrip({ items }: { items: StripItem[] }) {
   return (
     <dl
       className={cx(
-        "grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line",
+        "grid grid-cols-2 gap-3",
         items.length > 4 ? "md:grid-cols-5" : "md:grid-cols-4",
       )}
     >
@@ -205,11 +205,18 @@ function KpiStrip({ items }: { items: StripItem[] }) {
         <div
           key={s.key}
           className={cx(
-            "flex flex-col gap-0.5 bg-panel px-4 py-3",
+            "surface relative flex flex-col gap-0.5 overflow-hidden rounded-lg border border-line px-4 py-3",
             // an odd last item fills its row on the two-column (narrow) layout
             items.length % 2 === 1 && i === items.length - 1 && "col-span-2 md:col-span-1",
           )}
         >
+          <span
+            aria-hidden
+            className={cx(
+              "absolute inset-x-0 top-0 h-0.5",
+              s.status === "ok" ? "bg-ok/70" : s.status === "warn" ? "bg-warn/80" : s.status === "fail" ? "bg-fail/80" : "bg-line-strong",
+            )}
+          />
           <dt className="flex items-center gap-1.5 text-xs text-fg-3">
             <span
               aria-hidden
@@ -218,7 +225,7 @@ function KpiStrip({ items }: { items: StripItem[] }) {
             {s.label}
             <span className="sr-only">status {s.status}</span>
           </dt>
-          <dd className={cx("num text-xl font-semibold", s.status === "fail" ? "text-fail" : "text-fg")}>{s.display}</dd>
+          <dd className={cx("num text-2xl font-semibold tracking-tight", s.status === "fail" ? "text-fail" : "text-fg")}>{s.display}</dd>
           <dd className="truncate text-2xs text-fg-3" title={`${s.denominator} · ${s.comparison}`}>
             {s.denominator} · {s.comparison}
           </dd>

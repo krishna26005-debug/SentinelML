@@ -7,6 +7,8 @@ const api = process.env.SENTINEL_API_INTERNAL_URL ?? "http://127.0.0.1:8000";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // keep the dev-only badge clear of the navigation rail's Collapse button
+  devIndicators: { position: "bottom-right" },
   turbopack: {
     rules: {
       "*.css": {
