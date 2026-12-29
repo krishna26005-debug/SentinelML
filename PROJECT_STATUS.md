@@ -473,6 +473,26 @@ The dev stack is stopped, with 0 SentinelML processes left; dev Postgres is stil
   - Dev stack stopped, with 0 SentinelML processes left.
   - Uncommitted.
 
+## Session 12 (2026-12-29, verified): Compose rehearsal and demo_flow rerun
+- **Stack.** Built from scratch from `05d0546` as project `sentinelml-rc`:
+  - ports 127.0.0.1:55433 (db), 18000 (api) and 13000 (web); the worker publishes nothing;
+  - `SENTINEL_ALLOWED_ORIGINS` set to the 13000 origin;
+  - migrate exited 0, api healthy, worker and web up.
+- **`scripts/demo_flow.py --api http://127.0.0.1:18000`: every check passed.**
+  - Incident: contract violation on amount_unit (src_c). Diagnosis: unit mismatch, ×100 (measured ×92),
+    supported.
+  - Validation: data_correction ΔAP +0.155 [0.086, 0.197]. Frozen winner `9cc2f86f68b21c1c`.
+  - Approval was blocked before the forward test. Forward: data_correction +0.229 [0.18, 0.283].
+  - Activated p2; probe 0.989 → 0.463; the next 50 predictions were scored by p2; rollback brought it back to
+    0.989; a stale approval got 409; audit trail: rollback, approve.
+- **Playwright against the Compose web container** (`SENTINEL_WEB_URL=http://127.0.0.1:13000`): 7/7 (2.6 min).
+- **Changed since session 5:** forward ΔAP +0.243 [0.191, 0.282] and hash `a213aa134cac4178` then; the numbers
+  above now.
+  - Changed in between: monitor-v2, monitor-v3, the NumPy cap, and scikit-learn 1.10.0 / SciPy 1.18.1 in the
+    Python 3.12 images (local venv: 3.11, 1.9.1 / 1.17.1).
+  - The cause was not isolated.
+- **State.** The stack is stopped, not removed. Dev Postgres is untouched.
+
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.
 2. Owner decisions:

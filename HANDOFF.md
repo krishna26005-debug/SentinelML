@@ -53,7 +53,9 @@ These local results do not show production readiness.
 | pytest (core, API on Postgres, worker takeover incl. a killed OS process, recovery flow, audit) | **135 passed** (335 s) |
 | Vitest | **14 passed** |
 | Playwright: 4 screen sizes, light theme, axe, keyboard | **7/7 passed** (4.1 min, against `dev.py up`, monitor-v3) |
-| `scripts/demo_flow.py`: end-to-end story over HTTP | last run in session 5 (before monitor-v2): passed on the Compose stack and on a clean checkout (frozen hash `a213aa134cac4178`) |
+| Compose stack built from `05d0546` (project `sentinelml-rc`, loopback ports 55433/18000/13000) | migrate exited 0; api healthy; worker and web up |
+| `scripts/demo_flow.py` on the Compose stack | **every check passed**: unit mismatch diagnosed, data_correction frozen (`9cc2f86f68b21c1c`), forward ΔAP +0.229 [0.18, 0.283], probe 0.989 → 0.463 → rollback 0.989, stale approval 409 |
+| Playwright against the Compose web container (`:13000`) | **7/7 passed** (2.6 min) |
 | Benchmark recompute (`scripts/recompute_bench.py`) | exit 0 on every suite cited below; exit 1 on a tampered copy |
 
 ## Measured results (monitor-v2, and monitor-v3 with a simulated audit; generated data, 9 scenarios)
@@ -137,9 +139,12 @@ Recompute passed on both.
   `actions/setup-python` has no Python 3.9 build for it. The job now installs 3.9 with uv, and every run since has
   passed. `actions/checkout@v4` and `setup-python@v5` still target the deprecated Node.js 20; that is a warning only,
   and the runner forces Node 24.
-- The full Compose stack (API, worker and web, with Playwright and `scripts/demo_flow.py`) was last run end to end
-  in session 5, before monitor-v2. Session 8 rebuilt the images and served only the web image. CI's
-  `compose-build` job builds the images but does not start them.
+- The demo's numbers moved since session 5. Forward ΔAP was +0.243 [0.191, 0.282] with frozen hash
+  `a213aa134cac4178`; it is now +0.229 [0.18, 0.283] with `9cc2f86f68b21c1c`. Every check still passes.
+  - Between the two runs, the monitoring policy changed twice (v2, v3), NumPy was pinned, and the images now
+    resolve scikit-learn 1.10.0 and SciPy 1.18.1 (Python 3.12).
+  - Which of these moved it was not isolated.
+- CI's `compose-build` job builds the images but does not start them; the full stack runs only locally.
 - NumPy is capped below 2.5 (`packages/core/pyproject.toml`). With pandas 2.3.3, NumPy 2.5 warns inside pandas' own
   `Timedelta` constructor that a "generic" unit will become an error (333 warnings in a Linux test run). Lift the cap
   once a pandas release fixes this.
@@ -192,8 +197,10 @@ Read `PROJECT_STATUS.md` first. It has the phase checklist, every verified resul
 **Current local state:**
 - The dev Postgres container is running.
 - No API, worker or web processes are running.
-- The `sentinelml-rc` Compose stack (containers, volumes, built images) was removed on 2026-12-24 at the owner's
-  request.
+- The `sentinelml-rc` Compose stack was rebuilt on 2026-12-29 for the rehearsal and is stopped, not removed. It
+  holds the demo run's project 1. Remove it with
+  `docker compose -p sentinelml-rc -f infra/docker-compose.yml down -v --rmi local`; that deletes its volumes and
+  images.
 - The dev database holds:
   - UCI projects 8, 9, 11 and 12;
   - project 10, a partial run that was aborted after records were dropped (ignore it);
