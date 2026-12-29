@@ -528,7 +528,9 @@ The owner chose "prepare only, no deploy". No hosting account, server or domain 
 - **Correction:** `demo_flow`'s numbers vary from run to run because of when the pause lands (see session 12),
   not because of library or policy changes.
 - **Checks:** `dev.py check` 7/7, pytest 137 passed, Vitest 14. The showcase stack is stopped, not removed
-  (project `sentinelml-showcase`, rehearsal data only). Uncommitted.
+  (project `sentinelml-showcase`, rehearsal data only). Committed as `bbdee2b`; CI passed.
+- **Cleanup:** removed the `sentinelml-showcase` and `sentinelml-rc` stacks (volumes and local images). Only the dev
+  Postgres container remains.
 
 ## Next steps (in order)
 1. Nothing more is planned without the owner's input. `HANDOFF.md` is current.

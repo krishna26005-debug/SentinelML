@@ -201,10 +201,9 @@ Read `PROJECT_STATUS.md` first. It has the phase checklist, every verified resul
 **Current local state:**
 - The dev Postgres container is running.
 - No API, worker or web processes are running.
-- The `sentinelml-rc` Compose stack was rebuilt on 2026-12-29 for the rehearsal and is stopped, not removed. It
-  holds the demo run's project 1. Remove it with
-  `docker compose -p sentinelml-rc -f infra/docker-compose.yml down -v --rmi local`; that deletes its volumes and
-  images.
+- No Compose rehearsal stacks remain. On 2026-12-29, `sentinelml-rc` (the full-stack rehearsal) and
+  `sentinelml-showcase` (the read-only showcase rehearsal) were removed with their volumes and local images.
+  Rebuild them with the commands in README and `docs/showcase.md`.
 - The dev database holds:
   - UCI projects 8, 9, 11 and 12;
   - project 10, a partial run that was aborted after records were dropped (ignore it);
